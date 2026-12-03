@@ -219,6 +219,13 @@ Not in the gate: `src/lib/odin/api.ts` and `src/routes/**`, the TanStack console
 ### 36. Handoff: the picture route does not page
 - The handoff files listed `limit` and `after` on `GET /api/odin/picture`. Only the ledger pages. The handoff tables now match the router (`odin_work.ts`, `odin_work.js`).
 
+### 37. A durable ledger store, not wired in yet
+- `src/lib/odin/firmament/durable-store.ts`: `DurableLedgerStore` keeps ledger rows behind a key-value storage with the same shape as a Durable Object's `storage`. Each append writes the entry and the new length in one `put`. A length with no row behind it, or a missing row, throws rather than shortening the chain.
+- One instance per storage. Appends run one at a time on the instance. Two instances over one storage are not safe, and the doc comment says so. The first version of the test showed it: two adapters over one storage wrote duplicate seqs.
+- Tests: `src/lib/odin/firmament/durable-store.test.ts` (6): empty start, stale-length refusal writes nothing, seq mismatch refused, missing row fails loudly, two ledgers sharing one store keep one chain, and a chain verifies after a new ledger over the same storage.
+- Not wired: `createOdin` still uses `MemoryStore`. Wiring needs a Durable Object binding and migration in `wrangler.toml`, and a decision on the exercise world (below).
+- Gate: 112 tests pass.
+
 ### Open: what a durable ledger needs before it can ship
 - The ledger is still memory only. Signing keys are generated per isolate (`createOdin`), and the exercise world is rebuilt on start. A persisted ledger alone would fail verification after a restart, because its signers would no longer be authorized, and the picture would not match its history.
 - Needs a decision from William: where the signer keys live (a Worker secret, or Durable Object storage), and whether the exercise world is persisted with the ledger or a restart is still a new exercise.
