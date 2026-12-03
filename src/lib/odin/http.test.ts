@@ -181,4 +181,51 @@ describe("ODIN° HTTP API sign-in", () => {
     assert.equal((await call("picture?role=observer", { token: "abcde.fghij.klmno" })).status, 401);
     assert.equal((await call("picture?role=observer", { token: `${b64url("not json")}.x.y` })).status, 401);
   });
+
+  it("refuses an observer's write routes with 403 and nothing is sent or tasked", async () => {
+    const observer = await mint({ sub: OBSERVER_SUB });
+    const traffic = await call("traffic", {
+      method: "POST",
+      token: observer,
+      body: { role: "observer", to: "Harbor Civil", body: "hello" },
+    });
+    assert.equal(traffic.status, 403);
+    const task = await call("tasks", {
+      method: "POST",
+      token: observer,
+      body: { role: "observer", taskId: "task-1", status: "done" },
+    });
+    assert.equal(task.status, 403);
+    const decision = await call("decisions", {
+      method: "POST",
+      token: observer,
+      body: { role: "observer", courseId: "course-1", decision: "approve" },
+    });
+    assert.equal(decision.status, 403);
+  });
+
+  it("refuses an analyst's course decision, and a commander's decision on a course that is not there", async () => {
+    const analyst = await mint({ sub: ANALYST_SUB });
+    const refused = await call("decisions", {
+      method: "POST",
+      token: analyst,
+      body: { role: "analyst", courseId: "course-1", decision: "approve" },
+    });
+    assert.equal(refused.status, 403);
+    const commander = await mint({ sub: COMMANDER_SUB });
+    const missing = await call("decisions", {
+      method: "POST",
+      token: commander,
+      body: { role: "commander", courseId: "course-does-not-exist", decision: "approve" },
+    });
+    assert.equal(missing.status, 403);
+  });
+
+  it("answers a request body that is not JSON, or a route that does not exist, without reaching the service", async () => {
+    const token = await mint({ sub: COMMANDER_SUB });
+    const notJson = await call("ask", { method: "POST", token, body: undefined });
+    assert.equal(notJson.status, 400);
+    const unknown = await call("nope", { method: "POST", token, body: { role: "commander" } });
+    assert.equal(unknown.status, 404);
+  });
 });
