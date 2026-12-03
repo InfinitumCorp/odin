@@ -5,6 +5,7 @@ import { getEon, getOdin } from "./store.server.ts";
 import { withEon, type EonEnv, type EonSource } from "./eon.ts";
 import { grantsRole, signIn, type CumulusIdClaims, type CumulusIdEnv } from "./cumulus-id.ts";
 import { PayloadTooLargeError, readBoundedJson } from "./body.ts";
+import { respond } from "./respond.ts";
 import type { Role } from "./types.ts";
 
 export type OdinHttpEnv = EonEnv & CumulusIdEnv;
@@ -20,7 +21,7 @@ export interface OdinHttpOptions {
 class ClearanceError extends Error {}
 
 function json(body: unknown, status = 200, headers?: HeadersInit) {
-  return Response.json(body, { status, headers });
+  return respond(body, { status, headers });
 }
 
 function fail(error: unknown) {

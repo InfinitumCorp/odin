@@ -231,3 +231,12 @@ describe("ODIN° HTTP API sign-in", () => {
     assert.equal(unknown.status, 404);
   });
 });
+
+describe("ODIN° HTTP response headers", () => {
+  it("tells caches and browsers to keep exercise answers, including the health answer, to themselves", async () => {
+    const res = await call("health");
+    assert.equal(res.headers.get("cache-control"), "no-store");
+    assert.equal(res.headers.get("x-content-type-options"), "nosniff");
+    assert.equal(res.headers.get("referrer-policy"), "no-referrer");
+  });
+});

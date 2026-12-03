@@ -1,6 +1,7 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { getOdin } from "./store.server.ts";
 import { PayloadTooLargeError, readBoundedJson } from "./body.ts";
+import { respond } from "./respond.ts";
 
 /**
  * The :\ARCHITECT\™ action contract, from InfinitumCorp/architect.
@@ -84,55 +85,55 @@ export async function handleArchitectRequest(
   env?: ArchitectEnv,
 ): Promise<Response> {
   if (!authorized(request, env)) {
-    return Response.json({ error: "invalid token" }, { status: 401 });
+    return respond({ error: "invalid token" }, { status: 401 });
   }
   if (request.method === "GET" && !action) {
-    return Response.json(ARCHITECT_ACTIONS);
+    return respond(ARCHITECT_ACTIONS);
   }
   if (request.method !== "POST" || !action) {
-    return Response.json({ error: "method not allowed" }, { status: 405 });
+    return respond({ error: "method not allowed" }, { status: 405 });
   }
   const known = ARCHITECT_ACTIONS.find((item) => item.name === action);
   if (!known) {
-    return Response.json({ error: `no action "${action}"` }, { status: 404 });
+    return respond({ error: `no action "${action}"` }, { status: 404 });
   }
   let body: { runId?: unknown; payload?: Record<string, unknown> };
   try {
     body = (await readBoundedJson(request)) as { runId?: unknown; payload?: Record<string, unknown> };
   } catch (error) {
-    if (error instanceof PayloadTooLargeError) return Response.json({ ok: false, error: error.message }, { status: 413 });
+    if (error instanceof PayloadTooLargeError) return respond({ ok: false, error: error.message }, { status: 413 });
     throw error;
   }
   const runId = runIdOf(body as Record<string, unknown>);
   if (!runId) {
-    return Response.json({ ok: false, error: "A runId of 1 to 128 letters, digits, dots, colons, dashes or underscores is required." }, { status: 400 });
+    return respond({ ok: false, error: "A runId of 1 to 128 letters, digits, dots, colons, dashes or underscores is required." }, { status: 400 });
   }
   const payload = body.payload && typeof body.payload === "object" ? body.payload : {};
   const role = roleOf(payload);
   if (role === "commander") {
-    return Response.json({ ok: false, runId, error: "Architect runs at analyst clearance at most. Commander is not available to it." }, { status: 403 });
+    return respond({ ok: false, runId, error: "Architect runs at analyst clearance at most. Commander is not available to it." }, { status: 403 });
   }
-  if (!role) return Response.json({ ok: false, runId, error: "The role is not an exercise role." }, { status: 400 });
+  if (!role) return respond({ ok: false, runId, error: "The role is not an exercise role." }, { status: 400 });
 
   const odin = await getOdin();
   if (action === "read_picture") {
-    return Response.json({ ok: true, runId, result: await odin.picture(role) });
+    return respond({ ok: true, runId, result: await odin.picture(role) });
   }
   if (action === "ask_picture") {
     const question = String(payload.question ?? "").trim();
-    if (!question) return Response.json({ ok: false, runId, error: "A question is required." }, { status: 400 });
-    return Response.json({ ok: true, runId, result: await odin.ask(role, question, ARCHITECT_ACTOR) });
+    if (!question) return respond({ ok: false, runId, error: "A question is required." }, { status: 400 });
+    return respond({ ok: true, runId, result: await odin.ask(role, question, ARCHITECT_ACTOR) });
   }
   if (action === "list_courses") {
     const picture = await odin.picture(role);
-    return Response.json({ ok: true, runId, result: picture.courses });
+    return respond({ ok: true, runId, result: picture.courses });
   }
   if (action === "file_note") {
     const note = String(payload.note ?? "").trim();
-    if (!note) return Response.json({ ok: false, runId, error: "A note is required." }, { status: 400 });
+    if (!note) return respond({ ok: false, runId, error: "A note is required." }, { status: 400 });
     const result = await odin.observe(role, note, ARCHITECT_ACTOR);
-    return Response.json({ ok: result.ok, runId, result }, { status: result.ok ? 200 : 400 });
+    return respond({ ok: result.ok, runId, result }, { status: result.ok ? 200 : 400 });
   }
   const drafted = await odin.draft(role, ARCHITECT_ACTOR);
-  return Response.json({ ok: drafted.ok, runId, result: drafted }, { status: drafted.ok ? 200 : 403 });
+  return respond({ ok: drafted.ok, runId, result: drafted }, { status: drafted.ok ? 200 : 403 });
 }

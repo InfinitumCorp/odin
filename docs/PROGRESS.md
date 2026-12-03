@@ -110,6 +110,11 @@ Not in the gate: `src/lib/odin/api.ts` and `src/routes/**`, the TanStack console
 - Tests: `src/lib/odin/architect.test.ts` (commander refused on all five actions; runId required, hostile value refused, valid value echoed).
 - Gate: 74 tests pass.
 
+### 16. API and Architect answers are not cached, and are not sniffed
+- Before: picture, ledger, feed and Architect answers carried no cache or content-type headers.
+- Now: every ODIN° and Architect JSON answer sends `cache-control: no-store`, `x-content-type-options: nosniff` and `referrer-policy: no-referrer` (`src/lib/odin/respond.ts`).
+- Test: `src/lib/odin/http.test.ts` (health answer carries the three headers). Gate: 75 tests pass.
+
 ### Open: what a durable ledger needs before it can ship
 - The ledger is still memory only. Signing keys are generated per isolate (`createOdin`), and the exercise world is rebuilt on start. A persisted ledger alone would fail verification after a restart, because its signers would no longer be authorized, and the picture would not match its history.
 - Needs a decision from William: where the signer keys live (a Worker secret, or Durable Object storage), and whether the exercise world is persisted with the ledger or a restart is still a new exercise.
