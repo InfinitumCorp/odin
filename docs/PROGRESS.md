@@ -330,23 +330,40 @@ Not in the gate: `src/lib/odin/api.ts` and `src/routes/**`, the TanStack console
 - Now: a payload `typ` other than `ID` is refused (401, "not an ID token"). A payload with no `typ` is still accepted, as before.
 - Test: `src/lib/odin/http.test.ts` (an access token is 401, an ID token is 200). README sign-in section states it. Gate: 148 tests pass.
 
+### 54. Rate limits on every route, per address and per subject
+- Before: nothing limited request rates. A signed client could call picture or ask as fast as the Worker allowed, each call re-verifying the whole ledger.
+- Now: `src/lib/odin/ratelimit.ts`. Every request counts against its client address (`cf-connecting-ip`, 300 a minute), on any route, before any work. A signed request then counts against its verified subject: 240 a minute for reads, 60 for writes. A refusal is 429 with `retry-after`, and does no picture or ledger work.
+- A Worker rate-limit binding named `ODIN_RATE_LIMITER` decides when present. A binding that throws is a refusal (fail closed). Without it, each isolate counts on its own, which is a floor, not a global limit. The binding is not declared in `wrangler.toml` yet (see the queue).
+- Tests: `src/lib/odin/ratelimit.test.ts` (fixed windows, bounded map, binding and fail-closed), `src/lib/odin/http.test.ts` (per-subject budget, write key, no budget spent on a failed sign-in), `src/worker.test.ts` (address gate covers Architect and the relay).
+- README HTTP section states the budgets and the 429.
+
+### 55. The Worker is packed in the gate
+- Before: the release packaging was not run anywhere in the gate. Wrangler was fetched unpinned by `npx` in the deploy workflow.
+- Now: `wrangler@4.170.0` is an exact dev dependency. `npm run package` runs `wrangler deploy --dry-run --outdir dist/worker` (bundle only, no upload, no login). `npm run check` runs it between build and tests. Current bundle: about 870 KiB, 147 KiB gzipped.
+
 ## Ship checklist (12-hour pass, 3 Dec 2026)
 
-Done and verified in this worktree:
-- [x] Fresh install (`npm ci`) and `npm run check` (lint, strict typecheck, build, 148 tests) pass locally.
-- [x] Secret scan in `scripts/lint.mjs` (no committed env files, key literals, analytics, ad or Amazon sign-in code).
-- [x] CI workflow added: `.github/workflows/ci.yml` (no schedule; `CI_RUNNER` override).
-- [x] RELEASE-NOTES.md written.
+Verified in this worktree and on a fresh clone of `feat/odin-mil-backend-12h`:
+- [x] Fresh clone, `npm ci` (0 vulnerabilities from `npm audit`, including dev dependencies), then `npm run check`: lint, strict typecheck, build, Worker package (dry run), 160 tests.
+- [x] Release packaging: `npm run package` bundles the Worker with the pinned Wrangler. No upload.
+- [x] CI on the branch (`.github/workflows/ci.yml`, `ubuntu-latest` unless `CI_RUNNER` is set): green on the latest push.
+- [x] Secret and forbidden-SDK scan in `scripts/lint.mjs` (no committed env files, key literals, analytics, ad or Amazon sign-in code).
+- [x] Auth on every route: Cumulus ID on every ODIN° route but health, Architect on the product token, the Labyrinth relay on a Cumulus ID bearer.
+- [x] Rate limits on every route (address) and on every signed route (subject).
+- [x] Input validation: zod on every write, 16 KiB body cap, 2 MiB relay cap, 512 KiB E(O)N™ feed cap.
+- [x] Safe errors: unexpected failures return a fixed line; details stay in the Worker log.
 
-Not verified from this sandbox:
-- [ ] CI run on the branch. Needs a push; GitHub was unreachable from the build sandbox.
-- [ ] `npm audit`. The registry was unreachable from the build sandbox.
-- [ ] Cloudflare release packaging (`npx wrangler deploy --dry-run`). Not run; no deploy without William's OK.
+Known, not fixed in this pass (each one is in the queue for William):
+- [ ] The ledger and exercise world are in memory. The Durable Object store is built and tested but not bound. Needs his decision (binding, migration, whether the world persists).
+- [ ] `src/lib/odin/api.ts` (console server functions) imports `@tanstack/*`, which is not a dependency. It is outside the typecheck. Its Cumulus ID gate is covered by `console-auth.ts` tests only.
+- [ ] The legacy `/architct/v1` path and the `ARCHITCT_PRODUCT_TOKEN` name are still served, kept for one release. Remove them once nothing calls them.
+- [ ] Rate limits are per isolate unless the `ODIN_RATE_LIMITER` binding is declared in `wrangler.toml`.
+- [ ] Every picture re-verifies the whole ledger (signature checks are memoized; the chain is re-walked).
 
-Needs William (also queued in `_WILLIAM-6H-QUEUE.md`):
-- [ ] Decide the ledger store: Durable Object binding (needs a wrangler migration) or keep memory. Decide whether the exercise world persists.
-- [ ] Set Worker secret `ODIN_LEDGER_SEED` (32+ random bytes, base64). Without it, signers change on every isolate restart.
-- [ ] Set Worker variables `CUMULUS_ID_CLIENT_ID`, `ODIN_ANALYST_SUBS`, `ODIN_COMMANDER_SUBS`.
+Needs William (also in `_WILLIAM-6H-QUEUE.md`):
+- [ ] Decide the ledger store (see above). Until decided, the ledger restarts with each isolate.
+- [ ] Set Worker secret `ODIN_LEDGER_SEED` (32+ random bytes, base64). Without it, signers change on every isolate restart. The agent does not create or store it.
+- [ ] Set Worker variables `CUMULUS_ID_CLIENT_ID`, `ODIN_ANALYST_SUBS`, `ODIN_COMMANDER_SUBS`. Without them the API answers 503.
 - [ ] Set `ARCHITECT_PRODUCT_TOKEN` if Architect is used. Without it Architect answers 503.
-- [ ] Merge this branch (PR) and deploy. Nothing here merges or deploys.
+- [ ] Review and merge the PR. Nothing here merges or deploys.
 - [ ] Do not add the `CLOUDFLARE_API_TOKEN` secret until the production gate is wanted: `auto-deploy.yml` deploys `main` once it is set.

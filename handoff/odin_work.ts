@@ -58,6 +58,7 @@ export const FILES = {
   "src/lib/odin/http.ts": "HTTP adapter. Used by the TanStack route and the Worker.",
   "src/lib/odin/api.ts": "TanStack server functions. The console calls these. Each signs in with Cumulus ID first.",
   "src/lib/odin/console-auth.ts": "Cumulus ID gate for the console server functions. Caps the role at the caller's grant.",
+  "src/lib/odin/ratelimit.ts": "Fixed-window rate limits per client address and per signed subject. 429 with retry-after.",
   "src/lib/odin/store.server.ts": "One process-local service. It is not durable.",
   "src/lib/odin/eon.ts": "Read-only E(O)N™ MIL feed pull. Timeout, cache, Access headers, CUI merge.",
   "src/lib/odin/eon.test.ts": "Fake E(O)N™ feed: connected, no token, down, timeout, Access refusal, bad JSON.",
