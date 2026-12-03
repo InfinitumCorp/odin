@@ -1101,6 +1101,11 @@ export class OdinService {
   async verify() {
     return this.ledger.verify();
   }
+
+  /** Merkle root over the private ledger entry hashes. Published on health so custody can be compared. */
+  async root() {
+    return this.ledger.root();
+  }
 }
 
 export async function createOdin(options?: { now?: () => Date; geo?: GeoRouter }) {

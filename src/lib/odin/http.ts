@@ -3,69 +3,114 @@ import { askSchema, decideSchema, draftSchema, observationSchema, roleSchema, ta
 import { projectFeeds } from "./feeds.ts";
 import { getEon, getOdin } from "./store.server.ts";
 import { withEon, type EonEnv, type EonSource } from "./eon.ts";
+import { grantsRole, signIn, type CumulusIdClaims, type CumulusIdEnv } from "./cumulus-id.ts";
+import type { Role } from "./types.ts";
 
-function json(body: unknown, status = 200) {
-  return Response.json(body, { status });
+export type OdinHttpEnv = EonEnv & CumulusIdEnv;
+
+export interface OdinHttpOptions {
+  env?: OdinHttpEnv;
+  eon?: EonSource;
+  /** Test seam for the Cumulus ID key fetch and clock. */
+  cid?: { fetch?: typeof fetch; now?: () => number };
+}
+
+/** The role a request asks for is above what its Cumulus ID session is granted. */
+class ClearanceError extends Error {}
+
+function json(body: unknown, status = 200, headers?: HeadersInit) {
+  return Response.json(body, { status, headers });
 }
 
 function fail(error: unknown) {
   if (error instanceof ZodError) {
     return json({ ok: false, error: "The request is missing a role or a required field." }, 400);
   }
+  if (error instanceof ClearanceError) {
+    return json({ ok: false, error: error.message }, 403);
+  }
   const message = error instanceof Error ? error.message : "The exercise backend failed.";
   return json({ ok: false, error: message }, 500);
 }
 
+/** Caps a requested role at the session's grant. A request never raises its own clearance. */
+function clearedRole(session: CumulusIdClaims, requested: Role): Role {
+  if (!grantsRole(session, requested)) {
+    throw new ClearanceError(
+      `Your Cumulus ID is granted ${session.grant} clearance. ${requested} is not available to it.`,
+    );
+  }
+  return requested;
+}
+
 /**
  * HTTP contract for the ODIN° exercise backend.
- * GET  /api/odin/health
- * GET  /api/odin/picture?role=observer|analyst|commander
+ * GET  /api/odin/health                      public: ledger state and root, E(O)N™ state
+ * GET  /api/odin/session                     Cumulus ID session and granted clearance
+ * GET  /api/odin/picture?role=               role at or below the granted clearance
+ * GET  /api/odin/feeds?role=
  * GET  /api/odin/ledger?role=
  * POST /api/odin/ask        { role, question }
  * POST /api/odin/courses    { role }
  * POST /api/odin/decisions  { role, courseId, decision, note? }
  * POST /api/odin/tasks      { role, taskId, status }
- * POST /api/odin/traffic      { role, to, body }
+ * POST /api/odin/traffic    { role, to, body }
  * POST /api/odin/observations { role, note }
  *
+ * Everything except health needs `Authorization: Bearer <Cumulus ID token>`.
  * Every picture carries the read-only E(O)N™ MIL feed status in `eon`.
  */
 export async function handleOdinRequest(
   request: Request,
   splat: string,
-  options: { env?: EonEnv; eon?: EonSource } = {},
+  options: OdinHttpOptions = {},
 ): Promise<Response> {
   const path = splat.replace(/^\/+|\/+$/g, "");
   const url = new URL(request.url);
   try {
-    const odin = await getOdin();
-    const eon = options.eon ?? getEon(options.env);
+    const env = options.env ?? {};
     if (request.method === "GET" && (path === "health" || path === "")) {
+      const odin = await getOdin();
       const verify = await odin.verify();
       return json({
         ok: verify.ok,
         product: "ODIN°",
         exercise: "NORTHLANTERN",
-        ledger: verify,
-        eon: (await eon.get()).status,
+        ledger: { ...verify, root: await odin.root() },
+        eon: (await (options.eon ?? getEon(env)).get()).status,
+        auth: "Cumulus ID",
         note: "Simulated exercise. Not for operational use. Private ledger. No data sale.",
       });
     }
+
+    const signed = await signIn(request, env, options.cid);
+    if (!signed.ok) {
+      const headers = signed.status === 401 ? { "www-authenticate": "Bearer" } : undefined;
+      return json({ ok: false, error: signed.error }, signed.status, headers);
+    }
+    const session = signed.session;
+    const odin = await getOdin();
+    const eon = options.eon ?? getEon(env);
+
+    if (request.method === "GET" && path === "session") {
+      return json({ ok: true, username: session.username ?? null, grant: session.grant });
+    }
     if (request.method === "GET" && path === "picture") {
-      const role = roleSchema.parse(url.searchParams.get("role"));
+      const role = clearedRole(session, roleSchema.parse(url.searchParams.get("role")));
       return json(await withEon(eon, await odin.picture(role)));
     }
     if (request.method === "GET" && path === "feeds") {
-      const role = roleSchema.parse(url.searchParams.get("role"));
+      const role = clearedRole(session, roleSchema.parse(url.searchParams.get("role")));
       return json(projectFeeds(await withEon(eon, await odin.picture(role))));
     }
     if (request.method === "GET" && path === "ledger") {
-      const role = roleSchema.parse(url.searchParams.get("role"));
+      const role = clearedRole(session, roleSchema.parse(url.searchParams.get("role")));
       const picture = await odin.picture(role);
       return json({
         ok: picture.ledgerOk,
         head: picture.ledgerHead,
         length: picture.ledgerLength,
+        root: await odin.root(),
         entries: picture.ledger,
       });
     }
@@ -74,31 +119,36 @@ export async function handleOdinRequest(
     const body: unknown = await request.json().catch(() => ({}));
     if (path === "ask") {
       const data = askSchema.parse(body);
-      return json(await withEon(eon, await odin.ask(data.role, data.question)));
+      const role = clearedRole(session, data.role);
+      return json(await withEon(eon, await odin.ask(role, data.question)));
     }
     if (path === "courses") {
       const data = draftSchema.parse(body);
-      const result = await withEon(eon, await odin.draft(data.role));
+      const result = await withEon(eon, await odin.draft(clearedRole(session, data.role)));
       return json(result, result.ok ? 200 : 403);
     }
     if (path === "decisions") {
       const data = decideSchema.parse(body);
-      const result = await withEon(eon, await odin.decide(data.role, data.courseId, data.decision, data.note));
+      const role = clearedRole(session, data.role);
+      const result = await withEon(eon, await odin.decide(role, data.courseId, data.decision, data.note));
       return json(result, result.ok ? 200 : 403);
     }
     if (path === "tasks") {
       const data = taskSchema.parse(body);
-      const result = await withEon(eon, await odin.advanceTask(data.role, data.taskId, data.status));
+      const role = clearedRole(session, data.role);
+      const result = await withEon(eon, await odin.advanceTask(role, data.taskId, data.status));
       return json(result, result.ok ? 200 : 403);
     }
     if (path === "traffic") {
       const data = trafficSchema.parse(body);
-      const result = await withEon(eon, await odin.sendTraffic(data.role, data.to, data.body));
+      const role = clearedRole(session, data.role);
+      const result = await withEon(eon, await odin.sendTraffic(role, data.to, data.body));
       return json(result, result.ok ? 200 : 403);
     }
     if (path === "observations") {
       const data = observationSchema.parse(body);
-      return json(await withEon(eon, await odin.observe(data.role, data.note)));
+      const role = clearedRole(session, data.role);
+      return json(await withEon(eon, await odin.observe(role, data.note)));
     }
     return json({ ok: false, error: "Not found." }, 404);
   } catch (error) {

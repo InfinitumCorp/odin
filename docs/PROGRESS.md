@@ -33,3 +33,13 @@ Not in the gate: `src/lib/odin/api.ts` and `src/routes/**`, the TanStack console
 - Firmament ledger fails closed. Before: an empty signer allowlist accepted any signer and verified as intact. Now: no authorized signer means no writes, and `verify()` reports `no authorized signer`.
 - New tests: `src/lib/odin/firmament/ledger.test.ts` (8) covers altered payload, broken chain link, sequence gap or reorder, a re-signed forgery by an unauthorized key, a signature attributed to another key, and the fail-closed case. `src/lib/odin/architect.test.ts` (5) covers env-only token, legacy name, empty and short bearers, a bad role, and an unknown action.
 - Gate: 46 tests pass (was 33).
+
+### 3. Cumulus ID sign-in on the HTTP API
+- Before: the Worker API took `role` from the request body or query. Any caller could read the TS picture or approve a course as `commander`.
+- Now every route except `health` needs `Authorization: Bearer <Cumulus ID token>`. The token is an ES256 ID token from `https://id.cumuluscloud.app/realms/cumulus`. It is verified against the issuer's JWKS, with issuer, audience (`CUMULUS_ID_CLIENT_ID`, as `aud` or `azp`), expiry and not-before checked. Keys are cached per isolate.
+- The verified subject's grant comes from `ODIN_ANALYST_SUBS` and `ODIN_COMMANDER_SUBS` (comma-separated Cumulus ID subjects). Anyone else signed in is an observer. A request's `role` is honoured only up to that grant. It never raises it. Above it: 403.
+- Missing `CUMULUS_ID_CLIENT_ID` gives 503 on every signed route. No unauthenticated fallback.
+- New `GET /api/odin/session` returns the granted clearance. `GET /api/odin/ledger` is now documented, and includes the ledger root. Health publishes the root too.
+- Not covered: the TanStack console server functions (`src/lib/odin/api.ts`) call the service in-process and still take `role` from the client. They are outside this Worker path. Flagged for William.
+- Tests: `src/lib/odin/http.test.ts` (11) mints real ES256 tokens and uses a fake JWKS fetch. Covers no token, bad key, expiry, audience, issuer, `alg: none`, observer clearance cap, analyst denied a commander decision, granted commander, session grant, key cache, bad role.
+- Gate: 57 tests pass.

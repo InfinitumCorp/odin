@@ -1,0 +1,163 @@
+import assert from "node:assert/strict";
+import { beforeEach, describe, it } from "node:test";
+import { clearCumulusIdKeyCache } from "./cumulus-id.ts";
+import { handleOdinRequest, type OdinHttpEnv } from "./http.ts";
+
+const ISSUER = "https://id.example.test/realms/cumulus";
+const CLIENT = "odin-exercise-client";
+const NOW = Date.parse("2026-12-03T12:00:00Z");
+const ANALYST_SUB = "sub-analyst-0001";
+const COMMANDER_SUB = "sub-commander-0001";
+const OBSERVER_SUB = "sub-observer-0001";
+
+const ENV: OdinHttpEnv = {
+  CUMULUS_ID_CLIENT_ID: CLIENT,
+  CUMULUS_ID_ISSUER: ISSUER,
+  ODIN_ANALYST_SUBS: ANALYST_SUB,
+  ODIN_COMMANDER_SUBS: COMMANDER_SUB,
+};
+
+const b64url = (bytes: Uint8Array | string) => {
+  const raw = typeof bytes === "string" ? new TextEncoder().encode(bytes) : bytes;
+  let text = "";
+  for (const byte of raw) text += String.fromCharCode(byte);
+  return btoa(text).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+};
+
+const keyPair = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]);
+const publicJwk = await crypto.subtle.exportKey("jwk", keyPair.publicKey);
+const otherPair = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]);
+
+async function mint(
+  claims: Record<string, unknown> = {},
+  options: { alg?: string; key?: CryptoKey } = {},
+): Promise<string> {
+  const header = b64url(JSON.stringify({ alg: options.alg ?? "ES256", kid: "k1", typ: "JWT" }));
+  const payload = b64url(
+    JSON.stringify({
+      iss: ISSUER,
+      aud: CLIENT,
+      sub: OBSERVER_SUB,
+      iat: NOW / 1000,
+      exp: NOW / 1000 + 300,
+      preferred_username: "lantern-test",
+      ...claims,
+    }),
+  );
+  const data = new TextEncoder().encode(`${header}.${payload}`);
+  const sig = new Uint8Array(
+    await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, options.key ?? keyPair.privateKey, data),
+  );
+  return `${header}.${payload}.${b64url(sig)}`;
+}
+
+let keyFetches = 0;
+const jwksFetch = async () => {
+  keyFetches += 1;
+  return Response.json({ keys: [{ kty: "EC", crv: "P-256", x: publicJwk.x, y: publicJwk.y, kid: "k1", alg: "ES256", use: "sig" }] });
+};
+
+function call(path: string, init: { method?: string; token?: string; body?: unknown; env?: OdinHttpEnv } = {}) {
+  const headers: Record<string, string> = {};
+  if (init.token) headers.authorization = `Bearer ${init.token}`;
+  if (init.body !== undefined) headers["content-type"] = "application/json";
+  const [route = "", query = ""] = path.split("?");
+  return handleOdinRequest(
+    new Request(`http://local/api/odin/${route}${query ? `?${query}` : ""}`, {
+      method: init.method ?? "GET",
+      headers,
+      body: init.body === undefined ? undefined : JSON.stringify(init.body),
+    }),
+    route,
+    { env: init.env ?? ENV, cid: { fetch: jwksFetch as typeof fetch, now: () => NOW } },
+  );
+}
+
+describe("ODIN° HTTP API sign-in", () => {
+  beforeEach(() => {
+    clearCumulusIdKeyCache();
+    keyFetches = 0;
+  });
+
+  it("keeps health public and publishes the ledger root", async () => {
+    const res = await call("health");
+    assert.equal(res.status, 200);
+    const body = (await res.json()) as { ok: boolean; auth: string; ledger: { root: string } };
+    assert.equal(body.ok, true);
+    assert.equal(body.auth, "Cumulus ID");
+    assert.match(body.ledger.root, /^[0-9a-f]{64}$/);
+  });
+
+  it("asks for a Cumulus ID session before any picture", async () => {
+    const res = await call("picture?role=observer");
+    assert.equal(res.status, 401);
+    assert.equal(res.headers.get("www-authenticate"), "Bearer");
+  });
+
+  it("refuses every role-bearing route when Cumulus ID is not configured", async () => {
+    const res = await call("picture?role=observer", { token: await mint(), env: {} });
+    assert.equal(res.status, 503);
+  });
+
+  it("rejects a token signed by a key that is not the issuer's", async () => {
+    const forged = await mint({}, { key: otherPair.privateKey });
+    assert.equal((await call("picture?role=observer", { token: forged })).status, 401);
+  });
+
+  it("rejects an expired token, a wrong audience, a wrong issuer and an unsigned algorithm", async () => {
+    assert.equal((await call("picture?role=observer", { token: await mint({ exp: NOW / 1000 - 3600 }) })).status, 401);
+    assert.equal((await call("picture?role=observer", { token: await mint({ aud: "someone-else" }) })).status, 401);
+    assert.equal((await call("picture?role=observer", { token: await mint({ iss: "https://evil.example" }) })).status, 401);
+    assert.equal((await call("picture?role=observer", { token: await mint({}, { alg: "none" }) })).status, 401);
+  });
+
+  it("lets a verified observer read the observer picture and no higher", async () => {
+    const token = await mint();
+    const ok = await call("picture?role=observer", { token });
+    assert.equal(ok.status, 200);
+    const denied = await call("picture?role=commander", { token });
+    assert.equal(denied.status, 403);
+  });
+
+  it("never raises a clearance from the request: an analyst cannot decide a course", async () => {
+    const token = await mint({ sub: ANALYST_SUB });
+    const res = await call("decisions", {
+      method: "POST",
+      token,
+      body: { role: "commander", courseId: "course-1", decision: "approve" },
+    });
+    assert.equal(res.status, 403);
+    const body = (await res.json()) as { error: string };
+    assert.match(body.error, /commander/);
+  });
+
+  it("lets the granted commander reach the service and gets its own answer", async () => {
+    const token = await mint({ sub: COMMANDER_SUB });
+    const res = await call("decisions", {
+      method: "POST",
+      token,
+      body: { role: "commander", courseId: "no-such-course", decision: "approve" },
+    });
+    assert.equal(res.status, 403);
+    const body = (await res.json()) as { error: string };
+    assert.match(body.error, /not on the picture/);
+  });
+
+  it("reports the granted clearance on the session route", async () => {
+    const res = await call("session", { token: await mint({ sub: ANALYST_SUB, preferred_username: "analyst-x" }) });
+    assert.equal(res.status, 200);
+    assert.deepEqual(await res.json(), { ok: true, username: "analyst-x", grant: "analyst" });
+  });
+
+  it("caches the issuer keys between requests", async () => {
+    const token = await mint();
+    await call("picture?role=observer", { token });
+    await call("picture?role=observer", { token });
+    assert.equal(keyFetches, 1);
+  });
+
+  it("gives a bad role a 400, not a clearance error", async () => {
+    const res = await call("picture?role=admiral", { token: await mint() });
+    assert.equal(res.status, 400);
+  });
+});

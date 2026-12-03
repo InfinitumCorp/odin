@@ -3,8 +3,9 @@ import { proxyLabyrinthRequest } from "./labyrinth/index.ts";
 import { handleArchitectRequest, type ArchitectEnv } from "./lib/odin/architect.ts";
 import { handleOdinRequest } from "./lib/odin/http.ts";
 import type { EonEnv } from "./lib/odin/eon.ts";
+import type { CumulusIdEnv } from "./lib/odin/cumulus-id.ts";
 
-export type WorkerEnv = EonEnv & ArchitectEnv;
+export type WorkerEnv = EonEnv & ArchitectEnv & CumulusIdEnv;
 
 /**
  * Cloudflare Worker entry for the ODIN° exercise API.
