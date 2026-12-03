@@ -341,6 +341,13 @@ Not in the gate: `src/lib/odin/api.ts` and `src/routes/**`, the TanStack console
 - Before: the release packaging was not run anywhere in the gate. Wrangler was fetched unpinned by `npx` in the deploy workflow.
 - Now: `wrangler@4.170.0` is an exact dev dependency. `npm run package` runs `wrangler deploy --dry-run --outdir dist/worker` (bundle only, no upload, no login). `npm run check` runs it between build and tests. Current bundle: about 870 KiB, 147 KiB gzipped.
 
+### 56. The Worker answers health in workerd (it returned 500)
+- Found by running the bundle with `wrangler dev` (not by the Node tests). Every ODIN° request that reached the exercise service failed with `Invalid URL string`: `repoRoot()` resolved the module's file URL at load time, and a Worker bundle has none. The live geo router then threw on every request.
+- Now: `repoRoot()` falls back to `.` when the file URL is unusable; geo data reads fail closed to "no note" (a missing or unreadable dataset never fails a request). Geo routing stays off unless the operator turns it on.
+- Test: `src/lib/geo/router.test.ts` (routing forced on with an unreadable dataset returns no note, never throws).
+- New `npm run smoke` (`scripts/smoke-worker.mjs`): starts `wrangler dev --local` on the bundle, checks health answers 200 with no request failure, the signed picture refuses without a token, and the root answers. It is in `npm run check`, so a Worker-only failure now fails the gate.
+- Gate: 162 tests pass.
+
 ## Ship checklist (12-hour pass, 3 Dec 2026)
 
 Verified in this worktree and on a fresh clone of `feat/odin-mil-backend-12h`:

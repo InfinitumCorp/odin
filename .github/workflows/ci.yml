@@ -1,4 +1,4 @@
-# Gate for every push and pull request: fresh install, lint, strict typecheck and the test suite.
+# Gate for every push and pull request: fresh install, lint, strict typecheck, Worker package, Worker smoke test and the test suite.
 # No schedule (keeps Actions minutes free). A newer push cancels the run it supersedes.
 # Runs on GitHub-hosted Linux by default; set repo variable CI_RUNNER to route it elsewhere.
 name: CI

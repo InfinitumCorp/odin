@@ -5,7 +5,7 @@ Branch `feat/odin-mil-backend-12h`. Backend only. A simulation: no weapons-relea
 ## Unreleased (12-hour ship pass, 3 Dec 2026)
 
 ### Added
-- `.github/workflows/ci.yml`: a CI gate on every push and pull request. Fresh `npm ci`, then `npm run check` (lint, strict typecheck, build, Worker packaging, 160 tests). No schedule; superseded runs are cancelled; runs on `ubuntu-latest` unless the repo variable `CI_RUNNER` is set.
+- `.github/workflows/ci.yml`: a CI gate on every push and pull request. Fresh `npm ci`, then `npm run check` (lint, strict typecheck, build, Worker packaging, 162 tests). No schedule; superseded runs are cancelled; runs on `ubuntu-latest` unless the repo variable `CI_RUNNER` is set.
 - `RELEASE-NOTES.md` and a "Ship checklist" in `docs/PROGRESS.md`.
 
 ### Already on this branch (see docs/PROGRESS.md for each item)
@@ -18,6 +18,11 @@ Branch `feat/odin-mil-backend-12h`. Backend only. A simulation: no weapons-relea
 
 - Rate limits: every request per client address (300 a minute); every signed request per verified subject (240 a minute for reads, 60 for writes). 429 with `retry-after`. The `ODIN_RATE_LIMITER` binding decides when declared; without it each isolate counts on its own.
 - Release packaging in the gate: `npm run package` (pinned `wrangler@4.170.0`, dry run, no upload).
+- Worker smoke test in the gate: `npm run smoke` runs the bundle under `wrangler dev --local` and checks health, the sign-in refusal and the root.
+
+### Fixed in this pass
+- The Worker's health route answered 500 on every request. The live geo router resolved a file URL that does not exist in a Worker bundle. Geo routing stays off by default and a missing dataset never fails a request. Found by the smoke test above, not by the Node tests.
+- Per-rule rate-limit bindings: `ODIN_RATE_ADDRESS`, `ODIN_RATE_READ`, `ODIN_RATE_WRITE`. Each rule reads its own binding (a Workers binding's limit is fixed in wrangler.toml).
 
 ### Known limits (not fixed in this release)
 - The Firmament ledger and the exercise world are in memory. Signing keys come from `ODIN_LEDGER_SEED` (a Worker secret) or are generated per isolate. A restart with no seed starts a new ledger. The Durable Object store exists (`durable-store.ts`) but is not wired in. See docs/PROGRESS.md, "Open".
