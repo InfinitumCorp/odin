@@ -69,6 +69,11 @@ Not in the gate: `src/lib/odin/api.ts` and `src/routes/**`, the TanStack console
 - Fix: base64 and JSON decoding failures become `CumulusIdError`, so they are a 401 "sign in again". A 503 now means only that the issuer's keys could not be fetched.
 - Test: `src/lib/odin/http.test.ts` (three malformed tokens, each 401).
 
+### 8. Who acted, when the product acted
+- Actions through the Architect product token (`file_note`, `ask_picture`, `draft_courses`) are recorded with `payload.by = "architect"`. No person acted, so there is no Cumulus ID subject. Constant: `ARCHITECT_ACTOR` in `architect.ts`.
+- A Cumulus ID token whose `iat` is more than 30 seconds in the future is refused (401). Test: `src/lib/odin/http.test.ts`.
+- Gate: 64 tests pass.
+
 ### Not changed, flagged for William
 - `.github/workflows/auto-deploy.yml` (on `main`) deploys the Worker to Cloudflare production every 30 minutes once a `CLOUDFLARE_API_TOKEN` secret exists. The secret is not set, so every run is a no-op. This branch does not touch it. Adding the secret would start production deploys from `main`.
 

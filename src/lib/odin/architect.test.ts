@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { handleArchitectRequest } from "./architect.ts";
+import { getOdin } from "./store.server.ts";
 
 const TOKEN = "architect-product-token-0123456789";
 
@@ -82,5 +83,19 @@ describe("Architect action contract", () => {
       { ARCHITECT_PRODUCT_TOKEN: TOKEN },
     );
     assert.equal(res.status, 413);
+  });
+
+  it("attributes a note filed through Architect to the product, not to a person", async () => {
+    const note = "Architect attribution check, 3 Dec.";
+    const res = await call(
+      "file_note",
+      { method: "POST", token: TOKEN, body: JSON.stringify({ payload: { role: "observer", note } }) },
+      { ARCHITECT_PRODUCT_TOKEN: TOKEN },
+    );
+    assert.equal(res.status, 200);
+    const entries = await (await getOdin()).rawEntries();
+    const filed = entries.find((entry) => String(entry.payload.summary ?? "").includes(note));
+    assert.ok(filed, "the note is on the private ledger");
+    assert.equal(filed.payload.by, "architect");
   });
 });

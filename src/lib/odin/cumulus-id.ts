@@ -176,6 +176,9 @@ export async function verifyCumulusIdToken(
   if (typeof payload.nbf === "number" && now + CLOCK_SKEW_MS < payload.nbf * 1000) {
     throw new CumulusIdError("token not yet valid");
   }
+  if (typeof payload.iat === "number" && payload.iat * 1000 > now + CLOCK_SKEW_MS) {
+    throw new CumulusIdError("token issued in the future");
+  }
   if (typeof payload.sub !== "string" || !payload.sub) throw new CumulusIdError("token has no subject");
   const username = typeof payload.preferred_username === "string" ? payload.preferred_username : undefined;
   return { sub: payload.sub, username, grant: grantFor(payload.sub, env) };

@@ -12,6 +12,9 @@ import { PayloadTooLargeError, readBoundedJson } from "./body.ts";
  * /architct/v1 is still served as an alias for one release.
  */
 
+/** Ledger attribution for actions taken through the product token. No person acted, so no Cumulus ID subject. */
+export const ARCHITECT_ACTOR = "architect";
+
 export interface ArchitectAction {
   name: string;
   description: string;
@@ -96,7 +99,7 @@ export async function handleArchitectRequest(
   if (action === "ask_picture") {
     const question = String(payload.question ?? "").trim();
     if (!question) return Response.json({ ok: false, error: "A question is required." }, { status: 400 });
-    return Response.json({ ok: true, result: await odin.ask(role, question) });
+    return Response.json({ ok: true, result: await odin.ask(role, question, ARCHITECT_ACTOR) });
   }
   if (action === "list_courses") {
     const picture = await odin.picture(role);
@@ -105,9 +108,9 @@ export async function handleArchitectRequest(
   if (action === "file_note") {
     const note = String(payload.note ?? "").trim();
     if (!note) return Response.json({ ok: false, error: "A note is required." }, { status: 400 });
-    const result = await odin.observe(role, note);
+    const result = await odin.observe(role, note, ARCHITECT_ACTOR);
     return Response.json({ ok: result.ok, result }, { status: result.ok ? 200 : 400 });
   }
-  const drafted = await odin.draft(role);
+  const drafted = await odin.draft(role, ARCHITECT_ACTOR);
   return Response.json({ ok: drafted.ok, result: drafted }, { status: drafted.ok ? 200 : 403 });
 }

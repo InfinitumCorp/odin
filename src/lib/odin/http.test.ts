@@ -171,6 +171,11 @@ describe("ODIN° HTTP API sign-in", () => {
     assert.equal(res.status, 413);
   });
 
+  it("refuses a token issued in the future", async () => {
+    const res = await call("picture?role=observer", { token: await mint({ iat: NOW / 1000 + 3600 }) });
+    assert.equal(res.status, 401);
+  });
+
   it("answers a token that is not base64 or not JSON with 401, not 503", async () => {
     assert.equal((await call("picture?role=observer", { token: "a.b.c" })).status, 401);
     assert.equal((await call("picture?role=observer", { token: "abcde.fghij.klmno" })).status, 401);
