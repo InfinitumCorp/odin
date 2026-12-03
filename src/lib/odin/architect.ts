@@ -1,4 +1,4 @@
-import { timingSafeEqual } from "node:crypto";
+import { createHash, timingSafeEqual } from "node:crypto";
 import { getOdin } from "./store.server.ts";
 
 /**
@@ -32,17 +32,39 @@ function roleOf(payload: Record<string, unknown>) {
   return ROLES.has(role) ? (role as "observer" | "analyst" | "commander") : null;
 }
 
-function authorized(request: Request) {
-  // ARCHITCT_PRODUCT_TOKEN is the previous name, still read for one release.
-  const token = process.env.ARCHITECT_PRODUCT_TOKEN ?? process.env.ARCHITCT_PRODUCT_TOKEN;
-  if (!token) return false;
-  const got = Buffer.from(request.headers.get("authorization")?.replace(/^Bearer\s+/i, "") ?? "");
-  const want = Buffer.from(token);
-  return got.length === want.length && timingSafeEqual(got, want);
+export interface ArchitectEnv {
+  ARCHITECT_PRODUCT_TOKEN?: string;
+  /** Previous name, still read for one release. */
+  ARCHITCT_PRODUCT_TOKEN?: string;
 }
 
-export async function handleArchitectRequest(request: Request, action: string): Promise<Response> {
-  if (!authorized(request)) {
+/**
+ * Worker bindings arrive as `env`, not `process.env`, so the token is read from
+ * the env the caller passes in. `process.env` is only the fallback for Node callers.
+ */
+function productToken(env: ArchitectEnv | undefined): string | undefined {
+  const source: ArchitectEnv = env ?? (typeof process !== "undefined" ? process.env : {});
+  return source.ARCHITECT_PRODUCT_TOKEN || source.ARCHITCT_PRODUCT_TOKEN || undefined;
+}
+
+function digest(value: string) {
+  return createHash("sha256").update(value).digest();
+}
+
+/** Compares digests, so the comparison takes the same time whatever the presented token's length. */
+function authorized(request: Request, env: ArchitectEnv | undefined) {
+  const token = productToken(env);
+  if (!token) return false;
+  const presented = (request.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
+  return timingSafeEqual(digest(presented), digest(token)) && presented.length > 0;
+}
+
+export async function handleArchitectRequest(
+  request: Request,
+  action: string,
+  env?: ArchitectEnv,
+): Promise<Response> {
+  if (!authorized(request, env)) {
     return Response.json({ error: "invalid token" }, { status: 401 });
   }
   if (request.method === "GET" && !action) {

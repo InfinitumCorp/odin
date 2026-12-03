@@ -26,3 +26,10 @@ Not in the gate: `src/lib/odin/api.ts` and `src/routes/**`, the TanStack console
 - Fixed a `Uint8Array` typing error in `src/lib/geo/dat.ts`. No behaviour change.
 - Added `scripts/lint.mjs` and the `typecheck`, `build`, `lint` and `check` scripts.
 - Baseline before this step: 33 tests passing, strict typecheck failing (TanStack imports, one geo typing error).
+
+### 2. Architect reads the Worker env; ledger fails closed
+- Bug: `/architect/v1/actions` read its product token from `process.env`. Inside a Worker that is empty, so every Architect call was refused. The token now comes from the Worker `env` binding (`src/worker.ts` passes it through). Node callers still fall back to `process.env`.
+- Token check compares SHA-256 digests in constant time, so the comparison does not depend on the presented token's length. Still 401 for a missing, wrong or empty token.
+- Firmament ledger fails closed. Before: an empty signer allowlist accepted any signer and verified as intact. Now: no authorized signer means no writes, and `verify()` reports `no authorized signer`.
+- New tests: `src/lib/odin/firmament/ledger.test.ts` (8) covers altered payload, broken chain link, sequence gap or reorder, a re-signed forgery by an unauthorized key, a signature attributed to another key, and the fail-closed case. `src/lib/odin/architect.test.ts` (5) covers env-only token, legacy name, empty and short bearers, a bad role, and an unknown action.
+- Gate: 46 tests pass (was 33).

@@ -53,12 +53,16 @@ export class Ledger {
   private readonly store: LedgerStore;
   private readonly clock: () => Date;
 
+  /**
+   * Fails closed: a ledger with no authorized signer accepts no writes and verifies as broken.
+   * There is no open mode.
+   */
   constructor(
     store: LedgerStore = new MemoryStore(),
-    options: { authorizedSigners?: string[]; clock?: () => Date } = {},
+    options: { authorizedSigners: string[]; clock?: () => Date },
   ) {
     this.store = store;
-    this.authorized = new Set(options.authorizedSigners ?? []);
+    this.authorized = new Set(options.authorizedSigners);
     this.clock = options.clock ?? (() => new Date());
   }
 
@@ -67,7 +71,7 @@ export class Ledger {
   }
 
   async append(input: RecordInput, signer: Signer): Promise<Entry> {
-    if (this.authorized.size > 0 && !this.authorized.has(signer.publicKey)) {
+    if (!this.authorized.has(signer.publicKey)) {
       throw new Error("Firmament: signer is not authorized to write to this ledger");
     }
     const head = await this.store.last();
@@ -97,6 +101,7 @@ export class Ledger {
 
   async verify(): Promise<VerifyResult> {
     const all = await this.store.all();
+    if (this.authorized.size === 0) return { ok: false, length: all.length, reason: "no authorized signer" };
     let prev = GENESIS;
     for (let i = 0; i < all.length; i++) {
       const e = all[i]!;
@@ -106,7 +111,7 @@ export class Ledger {
       const { hash, signature, ...rest } = e;
       if (sha256Hex(entryBody(rest)) !== hash) return fail("entry contents altered");
       if (!verifySignature(e.signer, hash, signature)) return fail("invalid signature");
-      if (this.authorized.size > 0 && !this.authorized.has(e.signer)) return fail("unauthorized signer");
+      if (!this.authorized.has(e.signer)) return fail("unauthorized signer");
       prev = hash;
     }
     return { ok: true, length: all.length };

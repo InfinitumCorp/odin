@@ -1,8 +1,10 @@
 import { noteGeoEnv } from "./lib/geo/settings.ts";
 import { proxyLabyrinthRequest } from "./labyrinth/index.ts";
-import { handleArchitectRequest } from "./lib/odin/architect.ts";
+import { handleArchitectRequest, type ArchitectEnv } from "./lib/odin/architect.ts";
 import { handleOdinRequest } from "./lib/odin/http.ts";
 import type { EonEnv } from "./lib/odin/eon.ts";
+
+export type WorkerEnv = EonEnv & ArchitectEnv;
 
 /**
  * Cloudflare Worker entry for the ODIN° exercise API.
@@ -10,7 +12,7 @@ import type { EonEnv } from "./lib/odin/eon.ts";
  * E(O)N™ Access credentials come from Worker secrets in `env`.
  */
 export default {
-  async fetch(request: Request, env: EonEnv = {}): Promise<Response> {
+  async fetch(request: Request, env: WorkerEnv = {}): Promise<Response> {
     noteGeoEnv(env.INFINITUM_GEO_ENABLED);
     const url = new URL(request.url);
     if (url.pathname === "/api/labyrinth") return proxyLabyrinthRequest(request, env.LBRNTH_ENDPOINT, "odin");
@@ -23,7 +25,7 @@ export default {
     for (const actions of ["/architect/v1/actions", "/architct/v1/actions"]) {
       if (url.pathname === actions || url.pathname.startsWith(`${actions}/`)) {
         const action = url.pathname.slice(actions.length).replace(/^\//, "");
-        return handleArchitectRequest(request, action);
+        return handleArchitectRequest(request, action, env);
       }
     }
     if (url.pathname === "/health") {
