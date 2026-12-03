@@ -274,3 +274,7 @@ Not in the gate: `src/lib/odin/api.ts` and `src/routes/**`, the TanStack console
 - Test: `src/lib/odin/http.test.ts` (`ODIN° request body cap`): an endless chunked body is refused after a handful of chunks, not read to the end.
 - Gate: 118 tests pass.
 
+### Open: every request re-verifies the whole ledger
+- `picture()` and the ask path call `ledger.verify()`, and every write returns a picture, so each request checks every signature. Measured in this isolate: 507 entries, one picture call about 122 ms, so the cost grows with the ledger and the session is quadratic.
+- Not changed here. An incremental verify (trust a verified prefix) would weaken the custody check for in-place edits to older rows, so it needs a decision: keep the full check and accept the cost, or verify incrementally with a periodic full audit.
+
