@@ -89,6 +89,10 @@ Not in the gate: `src/lib/odin/api.ts` and `src/routes/**`, the TanStack console
 - Before: a body that was not JSON fell into the outer catch and came back as 502 "Labyrinth service unavailable", which made the client think the service was down.
 - Now: 400 "Invalid command". Test in `src/labyrinth/labyrinth.test.ts`. Gate: 71 tests pass.
 
+### 12. Unexpected errors do not leak their text
+- Before: an unexpected exception was returned to the caller as `{ ok: false, error: <message> }` with 500.
+- Now: the caller gets "The exercise backend failed." and the error name goes to the Worker log. Expected errors (400, 403, 413, 503) keep their messages.
+
 ### Not changed, flagged for William
 - `.github/workflows/auto-deploy.yml` (on `main`) deploys the Worker to Cloudflare production every 30 minutes once a `CLOUDFLARE_API_TOKEN` secret exists. The secret is not set, so every run is a no-op. This branch does not touch it. Adding the secret would start production deploys from `main`.
 

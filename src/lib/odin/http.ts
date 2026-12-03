@@ -33,8 +33,9 @@ function fail(error: unknown) {
   if (error instanceof PayloadTooLargeError) {
     return json({ ok: false, error: error.message }, 413);
   }
-  const message = error instanceof Error ? error.message : "The exercise backend failed.";
-  return json({ ok: false, error: message }, 500);
+  // Internal messages stay in the Worker log. The caller gets a fixed line.
+  console.error("ODIN° request failed:", error instanceof Error ? error.name : "non-error");
+  return json({ ok: false, error: "The exercise backend failed." }, 500);
 }
 
 /** Caps a requested role at the session's grant. A request never raises its own clearance. */
