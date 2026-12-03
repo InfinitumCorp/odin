@@ -66,7 +66,8 @@ export const FILES = {
   "src/lib/odin/firmament/canonical.ts": "Canonical JSON and SHA-256 commitments.",
   "src/lib/odin/firmament/merkle.ts": "Merkle root over entry hashes.",
   "src/lib/odin/firmament/store.ts": "MemoryStore. Entries die with the process.",
-  "src/routes/api/odin/$.ts": "Catch-all route /api/odin/*.",
+  "src/worker.ts#fetch": "Routes /api/odin/* to the HTTP adapter and /architect/v1/actions to Architect.",
+  "src/lib/odin/cumulus-id.ts": "Cumulus ID ES256 token verification and clearance grants.",
   "src/worker.ts": "Cloudflare Worker entry. Same handleOdinRequest.",
   "src/components/odin-console.tsx": "White console. Picture, Decide, Record.",
   "wrangler.toml": "Worker name odin. nodejs_compat.",
@@ -84,6 +85,7 @@ export interface Route {
 export const API: readonly Route[] = [
   { method: "GET", path: "/api/odin/health", body: null },
   { method: "GET", path: "/api/odin/picture", body: "query role" },
+  { method: "GET", path: "/api/odin/session", body: null },
   { method: "GET", path: "/api/odin/ledger", body: "query role" },
   { method: "POST", path: "/api/odin/ask", body: { role: "", question: "" } },
   { method: "POST", path: "/api/odin/courses", body: { role: "" } },

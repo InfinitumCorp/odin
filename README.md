@@ -19,11 +19,15 @@ This is a simulation. It is not for operational use. It does not model weapons r
 
 ## HTTP
 
+Every route except health needs `Authorization: Bearer <Cumulus ID token>`. See [Sign-in](#sign-in).
+
 | Method | Path | Body or query |
 |---|---|---|
-| GET | `/api/odin/health` | — |
+| GET | `/api/odin/health` | — (public: ledger state and root, E(O)N™ state) |
+| GET | `/api/odin/session` | — (Cumulus ID session and granted clearance) |
 | GET | `/api/odin/picture` | `?role=observer\|analyst\|commander` |
 | GET | `/api/odin/feeds` | `?role=` |
+| GET | `/api/odin/ledger` | `?role=` (entries, head, root) |
 | GET | `/architect/v1/actions` | Architect action list |
 | POST | `/architect/v1/actions/{name}` | `{ runId, payload }` |
 | POST | `/api/odin/ask` | `{ role, question }` |
@@ -36,6 +40,18 @@ This is a simulation. It is not for operational use. It does not model weapons r
 Roles are exercise clearances, not accounts. Observer is CUI. Analyst is SECRET. Commander is TS.
 
 Every picture, and every result that carries one, has an `eon` field with the E(O)N™ feed state. Health reports it too.
+
+## Sign-in
+
+ODIN°™ signs people in with Cumulus ID (`id.cumuluscloud.app`). No app-local passcode or password. The API verifies the ES256 ID token against the issuer's keys, checking issuer, audience, expiry and not-before.
+
+- A verified subject's clearance comes from `ODIN_ANALYST_SUBS` and `ODIN_COMMANDER_SUBS` (comma-separated Cumulus ID subjects). Anyone else signed in is an observer.
+- A request's `role` is honoured only up to that clearance. It cannot raise it.
+- With no `CUMULUS_ID_CLIENT_ID`, every signed route answers 503. There is no open mode.
+
+Worker variables (not secrets): `CUMULUS_ID_CLIENT_ID`, `CUMULUS_ID_ISSUER` (optional, https only), `ODIN_ANALYST_SUBS`, `ODIN_COMMANDER_SUBS`.
+
+The console's in-process server functions do not go through this HTTP sign-in yet.
 
 ## E(O)N™ MIL feed
 

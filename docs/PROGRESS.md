@@ -43,3 +43,5 @@ Not in the gate: `src/lib/odin/api.ts` and `src/routes/**`, the TanStack console
 - Not covered: the TanStack console server functions (`src/lib/odin/api.ts`) call the service in-process and still take `role` from the client. They are outside this Worker path. Flagged for William.
 - Tests: `src/lib/odin/http.test.ts` (11) mints real ES256 tokens and uses a fake JWKS fetch. Covers no token, bad key, expiry, audience, issuer, `alg: none`, observer clearance cap, analyst denied a commander decision, granted commander, session grant, key cache, bad role.
 - Gate: 57 tests pass.
+- README: API table now lists health, session and ledger routes and the sign-in rules; Worker variables documented (no secrets).
+- Handoff: removed the route file that does not exist; added session and the Cumulus ID module.
