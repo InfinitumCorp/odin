@@ -61,7 +61,7 @@ Worker variables (not secrets): `CUMULUS_ID_CLIENT_ID`, `CUMULUS_ID_ISSUER` (opt
 
 Worker secret: `ODIN_LEDGER_SEED`, optional. Base64 of at least 32 random bytes. It derives the four ledger signers with HKDF, so their public keys are the same after a restart. Unset, the signers are generated for each isolate and health reports `"signer": "ephemeral"`. Set but unusable, the exercise answers 503 rather than start with a random key. Set it with `wrangler secret put ODIN_LEDGER_SEED`; never commit it.
 
-The console's in-process server functions do not go through this HTTP sign-in yet.
+The console's server functions (`src/lib/odin/api.ts`) use the same Cumulus ID sign-in (`console-auth.ts`): a missing or bad token is refused, and the role is capped at the caller's grant. They read the same Worker variables from `process.env`.
 
 ## E(O)N™ MIL feed
 
