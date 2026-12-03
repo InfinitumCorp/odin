@@ -195,6 +195,9 @@ export async function verifyCumulusIdToken(
   if (!valid) throw new CumulusIdError("bad signature");
 
   if (payload.iss !== issuer) throw new CumulusIdError("wrong issuer");
+  // Only an ID token signs this service in. An access token from the same issuer is refused even if its audience
+  // names this client. Keycloak-style issuers mark the type in the payload (`typ`: "ID" or "Bearer").
+  if (payload.typ !== undefined && payload.typ !== "ID") throw new CumulusIdError("not an ID token");
   // `aud` must name this client. `azp` alone counts only when the token has no `aud`;
   // a token addressed to another audience is refused even if it was issued to this client.
   const audiences: unknown[] = Array.isArray(payload.aud) ? payload.aud : payload.aud === undefined ? [] : [payload.aud];

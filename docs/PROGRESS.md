@@ -323,3 +323,8 @@ Not in the gate: `src/lib/odin/api.ts` and `src/routes/**`, the TanStack console
 - Before: the Architect check stripped an optional `Bearer ` prefix, so a bare token with no scheme was accepted.
 - Now: the header must be `Bearer <token>` (scheme case-insensitive, one token, nothing after it). A bare token and a token with trailing text are 401.
 - Test: `src/lib/odin/architect.test.ts` (bare token, lower-case scheme, trailing text). Gate: 147 tests pass.
+
+### 53. An access token cannot sign in
+- Before: the sign-in check did not look at the token type. An access token from the same issuer, with this client in `aud`, was accepted as a session.
+- Now: a payload `typ` other than `ID` is refused (401, "not an ID token"). A payload with no `typ` is still accepted, as before.
+- Test: `src/lib/odin/http.test.ts` (an access token is 401, an ID token is 200). README sign-in section states it. Gate: 148 tests pass.

@@ -49,7 +49,7 @@ A commander's note on an approval or rejection, and a message from the commander
 
 ## Sign-in
 
-ODIN°™ signs people in with Cumulus ID (`id.cumuluscloud.app`). No app-local passcode or password. The API verifies the ES256 ID token against the issuer's keys, checking issuer, audience, expiry and not-before.
+ODIN°™ signs people in with Cumulus ID (`id.cumuluscloud.app`). No app-local passcode or password. The API verifies the ES256 ID token against the issuer's keys, checking issuer, audience, expiry and not-before. An access token is refused, even from the same issuer.
 
 - A verified subject's clearance comes from `ODIN_ANALYST_SUBS` and `ODIN_COMMANDER_SUBS` (comma-separated Cumulus ID subjects). Anyone else signed in is an observer.
 - A request's `role` is honoured only up to that clearance. It cannot raise it.

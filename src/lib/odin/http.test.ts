@@ -189,6 +189,13 @@ describe("ODIN° HTTP API sign-in", () => {
     assert.equal(bare.status, 401);
   });
 
+  it("refuses an access token from the same issuer, and accepts an ID token", async () => {
+    const access = await call("picture?role=observer", { token: await mint({ typ: "Bearer" }) });
+    assert.equal(access.status, 401);
+    const id = await call("picture?role=observer", { token: await mint({ typ: "ID" }) });
+    assert.equal(id.status, 200);
+  });
+
   it("refuses a token issued in the future", async () => {
     const res = await call("picture?role=observer", { token: await mint({ iat: NOW / 1000 + 3600 }) });
     assert.equal(res.status, 401);
