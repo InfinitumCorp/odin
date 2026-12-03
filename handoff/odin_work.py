@@ -95,6 +95,7 @@ API = [
     {"method": "GET", "path": "/api/odin/health", "body": None},
     {"method": "GET", "path": "/api/odin/picture", "body": "query role"},
     {"method": "GET", "path": "/api/odin/feeds", "body": "query role"},
+    {"method": "GET", "path": "/api/odin/session", "body": None},
     {"method": "GET", "path": "/api/odin/ledger", "body": "query role, optional limit (1 to 500) and after (seq)"},
     {"method": "POST", "path": "/api/odin/ask", "body": {"role": "", "question": ""}},
     {"method": "POST", "path": "/api/odin/courses", "body": {"role": ""}},
@@ -110,6 +111,8 @@ API = [
     },
     {"method": "POST", "path": "/api/odin/traffic", "body": {"role": "", "to": "", "body": ""}},
     {"method": "POST", "path": "/api/odin/observations", "body": {"role": "", "note": ""}},
+    {"method": "GET", "path": "/architect/v1/actions", "body": None},
+    {"method": "POST", "path": "/architect/v1/actions/{name}", "body": "{ runId, payload }"},
 ]
 
 # Sixteen product names on the picture, in layer order.

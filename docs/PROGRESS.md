@@ -305,3 +305,9 @@ Not in the gate: `src/lib/odin/api.ts` and `src/routes/**`, the TanStack console
 - Before: `src/labyrinth/proxy.ts` had tests for the happy path, the central 401 and a non-JSON body, but none for its other fail-closed branches.
 - Now: tests (`src/labyrinth/labyrinth.test.ts`) check that each refusal answers before anything is forwarded: no endpoint (503), a plain-http endpoint (503), GET (405), a non-bearer or spaced bearer (401), a wrong content type or missing `x-labyrinth` (403). A body over 2 MiB is 413 and is never forwarded. An unreachable central service is 502 with `no-store`. A central 403 passes through unchanged. The Worker's `/api/labyrinth` answers GET with 405.
 - No behaviour change. Gate: 138 tests pass.
+
+### 50. The README routes and the handoff files are checked against the Worker
+- Before: the handoff files had drifted. They did not list `GET /api/odin/session` or the Architect routes, and nothing tested the README table against the Worker.
+- Now: `src/handoff-contract.test.ts` reads the README route table, checks that every documented route answers (not 404 or 405), and checks that all three handoff files name every route. It is in `npm test`.
+- Handoff files updated to list the session route and the Architect routes.
+- Gate: 143 tests pass (138 plus 5).
