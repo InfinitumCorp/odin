@@ -17,6 +17,22 @@ export interface OdinHttpOptions {
   cid?: { fetch?: typeof fetch; now?: () => number };
 }
 
+const GET_PATHS = new Set(["session", "picture", "feeds", "ledger"]);
+const POST_PATHS = new Set(["ask", "courses", "decisions", "tasks", "traffic", "observations"]);
+
+/** A known route with the wrong method is 405 with an Allow header. An unknown route is 404. */
+function methodOrNotFound(path: string, allowed: "GET" | "POST") {
+  const known = allowed === "GET" ? GET_PATHS.has(path) : POST_PATHS.has(path);
+  if (known) {
+    return json({ ok: false, error: "Method not allowed." }, 405, { allow: allowed });
+  }
+  // Route on the other method's table as well, so a GET to a POST route is 405, not 404.
+  if ((allowed === "GET" ? POST_PATHS : GET_PATHS).has(path)) {
+    return json({ ok: false, error: "Method not allowed." }, 405, { allow: allowed === "GET" ? "POST" : "GET" });
+  }
+  return json({ ok: false, error: "Not found." }, 404);
+}
+
 /** The role a request asks for is above what its Cumulus ID session is granted. */
 class ClearanceError extends Error {}
 
@@ -101,6 +117,7 @@ export async function handleOdinRequest(
     if (request.method === "GET" && path === "session") {
       return json({ ok: true, username: session.username ?? null, grant: session.grant });
     }
+    if (request.method !== "GET" && GET_PATHS.has(path)) return methodOrNotFound(path, "GET");
     if (request.method === "GET" && path === "picture") {
       const role = clearedRole(session, roleSchema.parse(url.searchParams.get("role")));
       return json(await withEon(eon, await odin.picture(role)));
@@ -120,7 +137,7 @@ export async function handleOdinRequest(
         entries: picture.ledger,
       });
     }
-    if (request.method !== "POST") return json({ ok: false, error: "Not found." }, 404);
+    if (request.method !== "POST") return methodOrNotFound(path, "POST");
 
     const body: unknown = await readBoundedJson(request);
     if (path === "ask") {

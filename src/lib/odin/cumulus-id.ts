@@ -1,3 +1,4 @@
+import { readCapped } from "./eon.ts";
 import { ROLE_CLEARANCE, type Role } from "./types.ts";
 
 /**
@@ -18,6 +19,8 @@ const CLOCK_SKEW_MS = 30_000;
 const JWKS_TTL_MS = 10 * 60_000;
 const JWKS_REFRESH_FLOOR_MS = 30_000;
 const JWKS_TIMEOUT_MS = 4000;
+/** The issuer publishes two or three small keys. Anything larger is not a key set. */
+const JWKS_MAX_BYTES = 64 * 1024;
 
 export interface CumulusIdEnv {
   /** The OIDC client this service accepts tokens for (sent as `aud` or `azp`). Required. */
@@ -60,6 +63,9 @@ const jwksCache = new Map<string, JwksCache>();
 
 export class CumulusIdError extends Error {}
 
+/** The issuer's keys could not be fetched or read. That is the service's problem, not the caller's: 503. */
+export class CumulusIssuerError extends Error {}
+
 function base64urlBytes(input: string): Uint8Array<ArrayBuffer> {
   if (!/^[A-Za-z0-9_-]+$/.test(input) || input.length % 4 === 1) throw new CumulusIdError("malformed token");
   const padded = input.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - (input.length % 4)) % 4);
@@ -87,7 +93,7 @@ function decodeJson(part: string): Record<string, unknown> {
 
 function issuerOf(env: CumulusIdEnv): string {
   const issuer = (env.CUMULUS_ID_ISSUER || CUMULUS_ID_ISSUER).replace(/\/+$/, "");
-  if (!issuer.startsWith("https://")) throw new CumulusIdError("Cumulus ID issuer must be https");
+  if (!issuer.startsWith("https://")) throw new CumulusIssuerError("Cumulus ID issuer must be https");
   return issuer;
 }
 
@@ -100,9 +106,16 @@ async function loadKeys(jwksUrl: string, fetcher: FetchLike, now: number, force:
     redirect: "error",
     signal: AbortSignal.timeout(JWKS_TIMEOUT_MS),
   });
-  if (!response.ok) throw new CumulusIdError(`Cumulus ID keys unavailable (${response.status})`);
-  const body = (await response.json()) as { keys?: unknown };
-  if (!Array.isArray(body.keys)) throw new CumulusIdError("Cumulus ID keys malformed");
+  if (!response.ok) throw new CumulusIssuerError(`Cumulus ID keys unavailable (${response.status})`);
+  const raw = await readCapped(response, JWKS_MAX_BYTES);
+  if (raw === null) throw new CumulusIssuerError("Cumulus ID keys too large");
+  let body: { keys?: unknown };
+  try {
+    body = JSON.parse(raw) as { keys?: unknown };
+  } catch {
+    throw new CumulusIssuerError("Cumulus ID keys malformed");
+  }
+  if (!Array.isArray(body.keys)) throw new CumulusIssuerError("Cumulus ID keys malformed");
   const keys = new Map<string, Jwk>();
   for (const key of body.keys as Jwk[]) {
     if (key && typeof key.kid === "string") keys.set(key.kid, key);
@@ -205,6 +218,9 @@ export async function signIn(
     const session = await verifyCumulusIdToken(match[1]!, env, options);
     return { ok: true, session };
   } catch (error) {
+    if (error instanceof CumulusIssuerError) {
+      return { ok: false, status: 503, error: "Cumulus ID could not be reached. Try again shortly." };
+    }
     if (error instanceof CumulusIdError) {
       return { ok: false, status: 401, error: "Your Cumulus ID session is not valid. Sign in again." };
     }

@@ -232,6 +232,51 @@ describe("ODIN° HTTP API sign-in", () => {
   });
 });
 
+describe("ODIN° HTTP methods and the issuer's keys", () => {
+  beforeEach(() => {
+    clearCumulusIdKeyCache();
+    keyFetches = 0;
+  });
+
+  it("answers a known route with the wrong method 405 and names the allowed one", async () => {
+    const token = await mint({ sub: COMMANDER_SUB });
+    const wrongGet = await call("ask", { method: "GET", token });
+    assert.equal(wrongGet.status, 405);
+    assert.equal(wrongGet.headers.get("allow"), "POST");
+    const wrongPost = await call("picture?role=observer", { method: "POST", token, body: {} });
+    assert.equal(wrongPost.status, 405);
+    assert.equal(wrongPost.headers.get("allow"), "GET");
+  });
+
+  it("keeps 404 for a route that does not exist, whatever the method", async () => {
+    const token = await mint({ sub: COMMANDER_SUB });
+    const res = await call("nope", { method: "PUT", token });
+    assert.equal(res.status, 404);
+    assert.equal(res.headers.get("allow"), null);
+  });
+
+  it("answers 503 when the issuer's key set is not served, not 401", async () => {
+    const token = await mint({ sub: OBSERVER_SUB });
+    const down = await handleOdinRequest(
+      new Request("http://local/api/odin/picture?role=observer", { headers: { authorization: `Bearer ${token}` } }),
+      "picture",
+      { env: ENV, cid: { fetch: (async () => new Response("no", { status: 500 })) as typeof fetch, now: () => NOW } },
+    );
+    assert.equal(down.status, 503);
+  });
+
+  it("refuses a key set larger than the cap, with 503, and does not parse it", async () => {
+    const token = await mint({ sub: OBSERVER_SUB });
+    const huge = JSON.stringify({ keys: [], padding: "x".repeat(70 * 1024) });
+    const res = await handleOdinRequest(
+      new Request("http://local/api/odin/picture?role=observer", { headers: { authorization: `Bearer ${token}` } }),
+      "picture",
+      { env: ENV, cid: { fetch: (async () => new Response(huge)) as typeof fetch, now: () => NOW } },
+    );
+    assert.equal(res.status, 503);
+  });
+});
+
 describe("ODIN° HTTP response headers", () => {
   it("tells caches and browsers to keep exercise answers, including the health answer, to themselves", async () => {
     const res = await call("health");

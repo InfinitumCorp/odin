@@ -159,6 +159,17 @@ Not in the gate: `src/lib/odin/api.ts` and `src/routes/**`, the TanStack console
 - Now: `draft` skips a situation above the caller's clearance, so the count covers only what the caller sees. The commander drafts the rest.
 - Test: `src/lib/odin/service.test.ts` (a TS situation is not drafted or counted for an analyst; the commander drafts it). Gate: 87 tests pass.
 
+### 26. A wrong method is 405, and the allowed method is named
+- Before: `POST /api/odin/picture` or `GET /api/odin/ask` answered 404, as if the route did not exist.
+- Now: a known route with the other method answers 405 with an `allow` header. An unknown route is still 404.
+- Test: `src/lib/odin/http.test.ts`.
+
+### 27. The issuer's key set is size-capped, and a key failure is 503
+- Before: the Cumulus ID key set was read with no size limit, and a non-200 key response or a malformed key set answered 401 "sign in again", so a caller was told to sign in when the issuer was down.
+- Now: the key set is read through the same bounded reader as the E(O)N™ feed (64 KiB). A non-200, an oversized or a malformed key set, and an issuer that is not https are 503 (`CumulusIssuerError`). A token the caller got wrong is still 401.
+- Tests: `src/lib/odin/http.test.ts` (503 on a 500 key response, 503 on an oversized key set).
+- Gate: 91 tests pass.
+
 ### Open: what a durable ledger needs before it can ship
 - The ledger is still memory only. Signing keys are generated per isolate (`createOdin`), and the exercise world is rebuilt on start. A persisted ledger alone would fail verification after a restart, because its signers would no longer be authorized, and the picture would not match its history.
 - Needs a decision from William: where the signer keys live (a Worker secret, or Durable Object storage), and whether the exercise world is persisted with the ledger or a restart is still a new exercise.
