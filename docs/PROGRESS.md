@@ -126,6 +126,11 @@ Not in the gate: `src/lib/odin/api.ts` and `src/routes/**`, the TanStack console
 - Now: every E(O)N™ track is `source: "E(O)N™"`, as the README says. Classification stays CUI.
 - Test: `src/lib/odin/eon.test.ts` (a row claiming `ODIN°™` comes out E(O)N™ and CUI). Gate: 81 tests pass.
 
+### 19. A commander's decision note stays at commander clearance
+- Before: the approval audit entry was fixed at SECRET, so an analyst's picture showed a commander's free-text approval note. A rejection note was filed at the course's own level, which can be lower than the commander's words.
+- Now: any note the commander writes with a decision is filed at TS (commander). With no note, the entry keeps the course's level, as before for rejections.
+- Test: `src/lib/odin/service.test.ts` (approve and reject notes are redacted for an analyst, visible to the commander, ledger still verifies). Gate: 82 tests pass.
+
 ### Open: what a durable ledger needs before it can ship
 - The ledger is still memory only. Signing keys are generated per isolate (`createOdin`), and the exercise world is rebuilt on start. A persisted ledger alone would fail verification after a restart, because its signers would no longer be authorized, and the picture would not match its history.
 - Needs a decision from William: where the signer keys live (a Worker secret, or Durable Object storage), and whether the exercise world is persisted with the ledger or a restart is still a new exercise.

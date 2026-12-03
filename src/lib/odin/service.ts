@@ -885,7 +885,7 @@ export class OdinService {
         actor: ROLE_ACTOR.commander,
         subject: course.id,
         summary: `Rejected “${course.title}”. The situation is open again. ${reason}`,
-        classification: course.classification,
+        classification: remark ? ROLE_CLEARANCE.commander : course.classification,
       });
       await this.flush();
       return { ok: true as const, picture: await this.picture(role, false) };
@@ -909,7 +909,7 @@ export class OdinService {
       actor: ROLE_ACTOR.commander,
       subject: course.id,
       summary: `Approved “${course.title}”. :\\ARCHITECT\\™ composed a rehearsal score. It is not running.${remark ? ` ${remark}` : ""}`,
-      classification: 2,
+      classification: remark ? ROLE_CLEARANCE.commander : course.classification,
     });
     await this.flush();
     return { ok: true as const, picture: await this.picture(role, false) };

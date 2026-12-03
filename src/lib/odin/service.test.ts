@@ -233,6 +233,27 @@ describe("ODIN° exercise backend", () => {
     assert.equal((await odin.verify()).ok, true);
   });
 
+  it("keeps a commander's decision note from an analyst's picture, approve or reject", async () => {
+    const odin = await createOdin();
+    const drafted = await odin.draft("analyst");
+    assert.equal(drafted.ok, true);
+    const courses = (await odin.picture("commander")).courses.filter((course) => !isRedacted(course) && course.status === "draft");
+    assert.ok(courses.length >= 2, "two courses are waiting for a decision");
+    const [approveId, rejectId] = [courses[0].id, courses[1].id];
+    const approveNote = "Commander-only reasoning for the approval, 3 Dec.";
+    const rejectNote = "Commander-only reason for the rejection, 3 Dec.";
+    assert.equal((await odin.decide("commander", approveId, "approve", approveNote)).ok, true);
+    assert.equal((await odin.decide("commander", rejectId, "reject", rejectNote)).ok, true);
+
+    const analystLedger = JSON.stringify((await odin.picture("analyst")).ledger);
+    assert.ok(!analystLedger.includes(approveNote), "analyst cannot read the approval note");
+    assert.ok(!analystLedger.includes(rejectNote), "analyst cannot read the rejection note");
+    const commanderLedger = JSON.stringify((await odin.picture("commander")).ledger);
+    assert.ok(commanderLedger.includes(approveNote));
+    assert.ok(commanderLedger.includes(rejectNote));
+    assert.equal((await odin.verify()).ok, true);
+  });
+
   it("answers from the picture and does not invent a weapon", async () => {
     const odin = await createOdin();
     const scene = await odin.ask("commander", "What is happening with the depot vehicle?");
