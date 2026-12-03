@@ -364,7 +364,7 @@ Known, not fixed in this pass (each one is in the queue for William):
 - [ ] The ledger and exercise world are in memory. The Durable Object store is built and tested but not bound. Needs his decision (binding, migration, whether the world persists).
 - [ ] `src/lib/odin/api.ts` (console server functions) imports `@tanstack/*`, which is not a dependency. It is outside the typecheck. Its Cumulus ID gate is covered by `console-auth.ts` tests only.
 - [ ] The legacy `/architct/v1` path and the `ARCHITCT_PRODUCT_TOKEN` name are still served, kept for one release. Remove them once nothing calls them.
-- [ ] Rate limits are per isolate unless the `ODIN_RATE_LIMITER` binding is declared in `wrangler.toml`.
+- [ ] Rate limits are per isolate unless the `ODIN_RATE_ADDRESS`, `ODIN_RATE_READ` and `ODIN_RATE_WRITE` bindings are declared in `wrangler.toml` (namespace ids needed from the dashboard).
 - [ ] Every picture re-verifies the whole ledger (signature checks are memoized; the chain is re-walked).
 
 Needs William (also in `_WILLIAM-6H-QUEUE.md`):

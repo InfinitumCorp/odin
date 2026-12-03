@@ -37,7 +37,7 @@ Every route except health needs `Authorization: Bearer <Cumulus ID token>`. See 
 | POST | `/api/odin/traffic` | `{ role, to, body }` |
 | POST | `/api/odin/observations` | `{ role, note }` |
 
-Rate limits are fixed windows. Every request counts against its client address (300 a minute, any route). Each signed request then counts against the verified subject: 240 a minute for reads, 60 a minute for writes. A refusal is 429 with `retry-after`. A Worker rate-limit binding named `ODIN_RATE_LIMITER` decides when it is configured; otherwise each isolate counts on its own.
+Rate limits are fixed windows. Every request counts against its client address (300 a minute, any route). Each signed request then counts against the verified subject: 240 a minute for reads, 60 a minute for writes. A refusal is 429 with `retry-after`. Each budget has its own Worker rate-limit binding, which decides when it is declared: `ODIN_RATE_ADDRESS`, `ODIN_RATE_READ` and `ODIN_RATE_WRITE`. Otherwise each isolate counts on its own.
 
 A known route with the wrong method is 405, with an `allow` header. An unknown route is 404 without a sign-in check. A Cumulus ID issuer that cannot be read is 503. Architect answers 503 until `ARCHITECT_PRODUCT_TOKEN` is set, and 401 for a wrong bearer.
 

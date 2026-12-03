@@ -16,7 +16,7 @@ Branch `feat/odin-mil-backend-12h`. Backend only. A simulation: no weapons-relea
 - E(O)N™ Access token sent only over https. Labyrinth relay refuses bad input with 400.
 - Safe headers on ODIN° and Architect answers (`no-store`, `nosniff`, `no-referrer`).
 
-- Rate limits: every request per client address (300 a minute); every signed request per verified subject (240 a minute for reads, 60 for writes). 429 with `retry-after`. The `ODIN_RATE_LIMITER` binding decides when declared; without it each isolate counts on its own.
+- Rate limits: every request per client address (300 a minute); every signed request per verified subject (240 a minute for reads, 60 for writes). 429 with `retry-after`. The `ODIN_RATE_ADDRESS`, `ODIN_RATE_READ` and `ODIN_RATE_WRITE` bindings decide when declared; without them each isolate counts on its own.
 - Release packaging in the gate: `npm run package` (pinned `wrangler@4.170.0`, dry run, no upload).
 - Worker smoke test in the gate: `npm run smoke` runs the bundle under `wrangler dev --local` and checks health, the sign-in refusal and the root.
 
