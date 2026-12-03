@@ -193,6 +193,11 @@ Not in the gate: `src/lib/odin/api.ts` and `src/routes/**`, the TanStack console
 - Now: the Cumulus ID check accepts any case. A header with no scheme is still 401.
 - Test: `src/lib/odin/http.test.ts`. Gate: 96 tests pass.
 
+### 32. The deploy workflow is manual, and uses the CI runner variable
+- Before: `.github/workflows/auto-deploy.yml` ran on a cron every 30 minutes on `ubuntu-latest`, spending Actions minutes whether or not anything changed.
+- Now: the schedule is removed and the workflow starts from the Actions tab only (`workflow_dispatch`, same gate and `force` option). Both jobs use `runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}`, per the CI rule.
+- It still deploys nothing until `CLOUDFLARE_API_TOKEN` is set. Setting that secret, and any run against production, stays with William.
+
 ### Open: what a durable ledger needs before it can ship
 - The ledger is still memory only. Signing keys are generated per isolate (`createOdin`), and the exercise world is rebuilt on start. A persisted ledger alone would fail verification after a restart, because its signers would no longer be authorized, and the picture would not match its history.
 - Needs a decision from William: where the signer keys live (a Worker secret, or Durable Object storage), and whether the exercise world is persisted with the ledger or a restart is still a new exercise.
