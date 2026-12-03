@@ -23,4 +23,4 @@ Branch `feat/odin-mil-backend-12h`. Backend only. A simulation: no weapons-relea
 - `npm audit` could not be run from the build sandbox (no registry access). Run it before release.
 
 ### Breaking changes
-- None to the HTTP contract in this pass. Every route except `/api/odin/health` needs a Cumulus ID ID token (`typ` ID, not access token).
+- None to the HTTP contract in this pass. Every route except `/api/odin/health` needs a Cumulus ID token (`typ` ID, not access token).
