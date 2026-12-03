@@ -15,6 +15,7 @@ npm run check    # lint + typecheck + tests
 - `npm run lint`: MIL rules (no analytics, ads or Amazon-hosted sign-in code; no committed env files or key literals), then the typecheck.
 - `npm run typecheck`: strict TypeScript over the Worker path (`tsconfig.json`).
 - `npm run build`: the same typecheck. Wrangler bundles the Worker at deploy time; nothing is emitted here.
+- `npm run package`: packs the Worker with the pinned Wrangler (`wrangler@4.170.0`, dev dependency) in dry-run mode into `dist/worker`. Nothing is uploaded and no login is needed. It is in `npm run check`.
 - `npm test`: Node test runner.
 
 Not in the gate: `src/lib/odin/api.ts` and `src/routes/**`, the TanStack console server functions. They import `@tanstack/*`, which is not a dependency of this package, so they stay outside the Worker typecheck.
