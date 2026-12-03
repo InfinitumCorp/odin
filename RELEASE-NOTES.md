@@ -34,3 +34,8 @@ Branch `feat/odin-mil-backend-12h`. Backend only. A simulation: no weapons-relea
 ### Breaking changes
 - Removed: the `/architct/v1/actions` alias (404 now) and the `ARCHITCT_PRODUCT_TOKEN` name. Nothing is deployed yet, so no live caller is affected. Use `/architect/v1/actions` and `ARCHITECT_PRODUCT_TOKEN`.
 - Otherwise none to the HTTP contract in this pass. Every route except `/api/odin/health` needs a Cumulus ID token (`typ` ID, not access token).
+
+## Unreleased (ship pass, 3 Dec 2026)
+- Dev-tooling audit: `ws` pinned to 8.23.1 via npm override; `npm audit` reports 0 vulnerabilities. No runtime change.
+- Fresh-clone gate verified on fdc49b5: `npm ci`, `npm run check`, 165 of 165 tests.
+- Not deployed. Open items for William are in docs/PROGRESS.md under "Needs William".
