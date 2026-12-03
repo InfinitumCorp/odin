@@ -318,3 +318,8 @@ Not in the gate: `src/lib/odin/api.ts` and `src/routes/**`, the TanStack console
 - Not a trust change: the chain, the hash of every entry, the field check and the authorized-signer check still run on every verify. Only the pure Ed25519 arithmetic is memoized. This is a third option to the one in "Open: every request re-verifies the whole ledger" (above), and it does not trust a verified prefix.
 - Measured after: about 26 ms per picture at 507 entries (about 12x faster).
 - Tests: `src/lib/odin/firmament/keys.test.ts` (a changed message, a changed signature byte, the wrong key after a right verdict, and a malformed key, each re-checked). Gate: 146 tests pass.
+
+### 52. Architect needs the Bearer scheme
+- Before: the Architect check stripped an optional `Bearer ` prefix, so a bare token with no scheme was accepted.
+- Now: the header must be `Bearer <token>` (scheme case-insensitive, one token, nothing after it). A bare token and a token with trailing text are 401.
+- Test: `src/lib/odin/architect.test.ts` (bare token, lower-case scheme, trailing text). Gate: 147 tests pass.

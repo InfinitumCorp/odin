@@ -51,6 +51,16 @@ describe("Architect action contract", () => {
     assert.equal(short.status, 401);
   });
 
+  it("refuses a bare token with no Bearer scheme, and accepts any case of the scheme", async () => {
+    const env = { ARCHITECT_PRODUCT_TOKEN: TOKEN };
+    const bare = await call("", { method: "GET", headers: { authorization: TOKEN } }, env);
+    assert.equal(bare.status, 401);
+    const lower = await call("", { method: "GET", headers: { authorization: `bearer ${TOKEN}` } }, env);
+    assert.equal(lower.status, 200);
+    const spaced = await call("", { method: "GET", headers: { authorization: `Bearer ${TOKEN} extra` } }, env);
+    assert.equal(spaced.status, 401);
+  });
+
   it("serves read_picture for a role and refuses an unknown role", async () => {
     const env = { ARCHITECT_PRODUCT_TOKEN: TOKEN };
     const ok = await call("read_picture", {

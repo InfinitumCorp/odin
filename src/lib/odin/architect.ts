@@ -74,12 +74,18 @@ function digest(value: string) {
   return createHash("sha256").update(value).digest();
 }
 
-/** Compares digests, so the comparison takes the same time whatever the presented token's length. */
+/**
+ * Compares digests, so the comparison takes the same time whatever the presented token's length.
+ * The `Bearer` scheme is required (case-insensitive, RFC 7235). A bare token is refused.
+ */
 function authorized(request: Request, env: ArchitectEnv | undefined) {
   const token = productToken(env);
   if (!token) return false;
-  const presented = (request.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
-  return timingSafeEqual(digest(presented), digest(token)) && presented.length > 0;
+  const header = request.headers.get("authorization") ?? "";
+  const match = /^Bearer\s+(\S+)$/i.exec(header);
+  if (!match) return false;
+  const presented = match[1]!;
+  return timingSafeEqual(digest(presented), digest(token));
 }
 
 export async function handleArchitectRequest(
