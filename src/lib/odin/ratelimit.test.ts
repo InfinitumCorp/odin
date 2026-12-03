@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { clientAddress, consumeRate, RateStore, type RateLimitBinding, type RateRule } from "./ratelimit.ts";
 
-const RULE: RateRule = { name: "test", max: 3, windowMs: 60_000 };
+const RULE: RateRule = { name: "test", max: 3, windowMs: 60_000, binding: "ODIN_RATE_READ" };
 
 describe("ODIN° rate limits: fixed windows", () => {
   it("allows the budget in one window, refuses the next request, and says when to retry", () => {
@@ -51,8 +51,8 @@ describe("ODIN° rate limits: the binding decides when one is configured", () =>
         return { success: key !== "test:blocked" };
       },
     };
-    assert.deepEqual(await consumeRate(RULE, "fine", { ODIN_RATE_LIMITER: binding }), { ok: true });
-    const refused = await consumeRate(RULE, "blocked", { ODIN_RATE_LIMITER: binding });
+    assert.deepEqual(await consumeRate(RULE, "fine", { ODIN_RATE_READ: binding }), { ok: true });
+    const refused = await consumeRate(RULE, "blocked", { ODIN_RATE_READ: binding });
     assert.equal(refused.ok, false);
     assert.deepEqual(seen, ["test:fine", "test:blocked"]);
   });
@@ -63,7 +63,7 @@ describe("ODIN° rate limits: the binding decides when one is configured", () =>
         throw new Error("binding offline");
       },
     };
-    const decision = await consumeRate(RULE, "a", { ODIN_RATE_LIMITER: binding }, new RateStore(() => 0));
+    const decision = await consumeRate(RULE, "a", { ODIN_RATE_READ: binding }, new RateStore(() => 0));
     assert.equal(decision.ok, false);
   });
 

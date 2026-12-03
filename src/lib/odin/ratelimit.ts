@@ -6,9 +6,12 @@
  *   - per verified Cumulus ID subject, on every signed route (after sign-in, so a shared address
  *     does not share one person's budget).
  *
- * When the Worker has a rate-limit binding (`ODIN_RATE_LIMITER`), it decides. Otherwise each isolate
- * counts on its own. That is a floor, not a global limit: a binding is the real control.
- * A refusal is 429 with `retry-after`. Refused requests do no ledger or picture work.
+ * Each rule has its own Workers rate-limit binding, because a binding's limit is fixed in
+ * wrangler.toml (`[[ratelimits]]`) and cannot be passed per call:
+ *   ODIN_RATE_ADDRESS (300 a minute), ODIN_RATE_READ (240), ODIN_RATE_WRITE (60).
+ * A binding that is declared decides for its rule. A rule with no binding counts in the isolate,
+ * which is a floor, not a global limit. A refusal is 429 with `retry-after`. Refused requests do
+ * no ledger or picture work.
  */
 
 /** The shape of a Workers rate-limit binding: `limit({ key })` answers whether the key may proceed. */
@@ -16,23 +19,29 @@ export interface RateLimitBinding {
   limit(options: { key: string }): Promise<{ success: boolean }>;
 }
 
+/** Binding names as declared in wrangler.toml. Each matches the limit in its `[[ratelimits]]` entry. */
+export type RateBindingName = "ODIN_RATE_ADDRESS" | "ODIN_RATE_READ" | "ODIN_RATE_WRITE";
+
 export interface RateLimitEnv {
-  ODIN_RATE_LIMITER?: RateLimitBinding;
+  ODIN_RATE_ADDRESS?: RateLimitBinding;
+  ODIN_RATE_READ?: RateLimitBinding;
+  ODIN_RATE_WRITE?: RateLimitBinding;
 }
 
 export interface RateRule {
   name: string;
   max: number;
   windowMs: number;
+  binding: RateBindingName;
 }
 
 export const RULES = {
   /** Every request from one client address, any route. */
-  address: { name: "address", max: 300, windowMs: 60_000 },
+  address: { name: "address", max: 300, windowMs: 60_000, binding: "ODIN_RATE_ADDRESS" },
   /** Signed picture, feed, ledger and session reads, per subject. */
-  read: { name: "read", max: 240, windowMs: 60_000 },
+  read: { name: "read", max: 240, windowMs: 60_000, binding: "ODIN_RATE_READ" },
   /** Signed writes (ask, decisions, tasks, traffic, observations, courses), per subject. */
-  write: { name: "write", max: 60, windowMs: 60_000 },
+  write: { name: "write", max: 60, windowMs: 60_000, binding: "ODIN_RATE_WRITE" },
 } as const satisfies Record<string, RateRule>;
 
 export type RateDecision = { ok: true } | { ok: false; retryAfter: number };
@@ -87,7 +96,7 @@ export class RateStore {
 export const defaultRates = new RateStore();
 
 /**
- * Counts one request under `rule` for `key`. The binding decides when one is configured,
+ * Counts one request under `rule` for `key`. The rule's binding decides when it is configured,
  * otherwise the store does. A binding that fails is treated as a refusal (fail closed).
  */
 export async function consumeRate(
@@ -96,7 +105,7 @@ export async function consumeRate(
   env: RateLimitEnv = {},
   store: RateStore = defaultRates,
 ): Promise<RateDecision> {
-  const binding = env.ODIN_RATE_LIMITER;
+  const binding = env[rule.binding];
   if (binding) {
     try {
       const { success } = await binding.limit({ key: `${rule.name}:${key}` });

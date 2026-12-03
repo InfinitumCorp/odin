@@ -514,7 +514,7 @@ describe("ODIN° HTTP rate limits", () => {
     const keys: string[] = [];
     const env: OdinHttpEnv = {
       ...ENV,
-      ODIN_RATE_LIMITER: {
+      ODIN_RATE_READ: {
         async limit({ key }) {
           keys.push(key);
           return { success: false };
@@ -532,7 +532,7 @@ describe("ODIN° HTTP rate limits", () => {
     const keys: string[] = [];
     const env: OdinHttpEnv = {
       ...ENV,
-      ODIN_RATE_LIMITER: {
+      ODIN_RATE_WRITE: {
         async limit({ key }) {
           keys.push(key);
           return { success: true };
@@ -553,7 +553,7 @@ describe("ODIN° HTTP rate limits", () => {
     const keys: string[] = [];
     const env: OdinHttpEnv = {
       ...ENV,
-      ODIN_RATE_LIMITER: {
+      ODIN_RATE_READ: {
         async limit({ key }) {
           keys.push(key);
           return { success: true };

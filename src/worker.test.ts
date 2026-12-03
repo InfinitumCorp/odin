@@ -73,7 +73,7 @@ describe("ODIN° Worker rate limit on every route", () => {
   it("answers 429 with retry-after before any route runs, keyed by the client address", async () => {
     const keys: string[] = [];
     const env: WorkerEnv = {
-      ODIN_RATE_LIMITER: {
+      ODIN_RATE_ADDRESS: {
         async limit({ key }) {
           keys.push(key);
           return { success: false };
