@@ -325,7 +325,7 @@ describe("ODIN° ledger paging", () => {
     assert.equal(huge.status, 200);
     assert.equal(empty.entries.length, 0);
     assert.equal(empty.next, null);
-    for (const query of ["limit=0", "limit=501", "limit=abc", "after=-5", "after=x"]) {
+    for (const query of ["limit=0", "limit=501", "limit=abc", "after=-5", "after=x", "after=", "after=%20", "after=1e3", "limit="]) {
       const res = await call(`ledger?role=commander&${query}`, { token });
       assert.equal(res.status, 400, query);
     }

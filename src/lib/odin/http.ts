@@ -26,13 +26,13 @@ const LEDGER_PAGE_MAX = 500;
 function ledgerPage(params: URLSearchParams): { after: number; limit: number | null } {
   const rawAfter = params.get("after");
   const rawLimit = params.get("limit");
+  // Digits only. Number("") is 0, which would silently skip seq 0 (the opening entry).
+  if (rawAfter !== null && !/^\d+$/.test(rawAfter)) throw new BadPageError("after must be a ledger seq, 0 or more.");
   const after = rawAfter === null ? -1 : Number(rawAfter);
-  if (!Number.isInteger(after) || (rawAfter !== null && after < 0)) {
-    throw new BadPageError("after must be a ledger seq, 0 or more.");
-  }
   if (rawLimit === null) return { after, limit: null };
+  if (!/^\d+$/.test(rawLimit)) throw new BadPageError(`limit must be from 1 to ${LEDGER_PAGE_MAX}.`);
   const limit = Number(rawLimit);
-  if (!Number.isInteger(limit) || limit < 1 || limit > LEDGER_PAGE_MAX) {
+  if (limit < 1 || limit > LEDGER_PAGE_MAX) {
     throw new BadPageError(`limit must be from 1 to ${LEDGER_PAGE_MAX}.`);
   }
   return { after, limit };

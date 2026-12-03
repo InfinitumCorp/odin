@@ -198,6 +198,11 @@ Not in the gate: `src/lib/odin/api.ts` and `src/routes/**`, the TanStack console
 - Now: the schedule is removed and the workflow starts from the Actions tab only (`workflow_dispatch`, same gate and `force` option). Both jobs use `runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}`, per the CI rule.
 - It still deploys nothing until `CLOUDFLARE_API_TOKEN` is set. Setting that secret, and any run against production, stays with William.
 
+### 33. Empty paging values are refused, not read as 0
+- Before: `?after=` read as 0 and skipped seq 0, the opening entry. Found in review.
+- Now: `after` and `limit` must be digits when present. Empty or non-digit values are 400.
+- Tests: `src/lib/odin/http.test.ts` (empty, space, `1e3`, empty limit added). Gate: 96 tests pass.
+
 ### Open: what a durable ledger needs before it can ship
 - The ledger is still memory only. Signing keys are generated per isolate (`createOdin`), and the exercise world is rebuilt on start. A persisted ledger alone would fail verification after a restart, because its signers would no longer be authorized, and the picture would not match its history.
 - Needs a decision from William: where the signer keys live (a Worker secret, or Durable Object storage), and whether the exercise world is persisted with the ledger or a restart is still a new exercise.
