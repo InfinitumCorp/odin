@@ -170,6 +170,12 @@ Not in the gate: `src/lib/odin/api.ts` and `src/routes/**`, the TanStack console
 - Tests: `src/lib/odin/http.test.ts` (503 on a 500 key response, 503 on an oversized key set).
 - Gate: 91 tests pass.
 
+### 28. A task's status is one-way, and a settled course stays settled
+- Before: `advanceTask` let a task go from `done` back to `in-progress`, so a course showed `complete` while one of its tasks was open. It also wrote a new audit entry for a repeat of the same status, and it accepted a task update on a course that was no longer being tasked.
+- Now: a `done` task stays done (400-class refusal, "already done"). A status set to what the task already has writes nothing and returns the picture. A task on a course that is not `tasked` cannot change.
+- Test: `src/lib/odin/service.test.ts` (reopen refused, repeat writes no ledger entry, late change refused, ledger verifies).
+- Gate: 92 tests pass.
+
 ### Open: what a durable ledger needs before it can ship
 - The ledger is still memory only. Signing keys are generated per isolate (`createOdin`), and the exercise world is rebuilt on start. A persisted ledger alone would fail verification after a restart, because its signers would no longer be authorized, and the picture would not match its history.
 - Needs a decision from William: where the signer keys live (a Worker secret, or Durable Object storage), and whether the exercise world is persisted with the ledger or a restart is still a new exercise.

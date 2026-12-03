@@ -52,6 +52,46 @@ describe("ODIN° exercise backend", () => {
     assert.ok(observer.courses.some((item) => isRedacted(item)));
   });
 
+  it("keeps a finished task finished, and a settled course cannot be reopened task by task", async () => {
+    const odin = await createOdin();
+    const drafted = await odin.draft("analyst");
+    if (!drafted.ok) throw new Error("draft failed");
+    const course = drafted.picture.courses.find((item) => !isRedacted(item) && item.title.includes("Harbor"));
+    if (!course || isRedacted(course)) throw new Error("course missing");
+    const approved = await odin.decide("commander", course.id, "approve");
+    if (!approved.ok) throw new Error("approve failed");
+    const tasks = approved.picture.tasks.filter((item) => !isRedacted(item) && item.courseId === course.id);
+    assert.ok(tasks.length >= 2);
+    const [first, ...rest] = tasks;
+    const started = await odin.advanceTask("analyst", first!.id, "in-progress");
+    assert.equal(started.ok, true);
+    const done = await odin.advanceTask("analyst", first!.id, "done");
+    assert.equal(done.ok, true);
+    const lengthAfterDone = (await odin.verify()).length;
+
+    const reopened = await odin.advanceTask("analyst", first!.id, "in-progress");
+    assert.equal(reopened.ok, false);
+    if (!reopened.ok) assert.match(reopened.error, /already done/);
+
+    const again = await odin.advanceTask("analyst", first!.id, "done");
+    assert.equal(again.ok, true);
+    assert.equal((await odin.verify()).length, lengthAfterDone, "repeating the same status writes nothing");
+
+    for (const task of rest) {
+      const step = await odin.advanceTask("analyst", task.id, "done");
+      assert.equal(step.ok, true);
+    }
+    const lastOne = rest[rest.length - 1]!;
+    const late = await odin.advanceTask("analyst", lastOne.id, "in-progress");
+    assert.equal(late.ok, false);
+    if (!late.ok) assert.match(late.error, /already done|not being tasked/);
+    const picture = await odin.picture("commander");
+    const settled = picture.courses.find((item) => item.id === course.id);
+    if (!settled || isRedacted(settled)) throw new Error("settled course missing");
+    assert.equal(settled.status, "complete");
+    assert.equal((await odin.verify()).ok, true);
+  });
+
   it("updates the picture when an approved course is finished", async () => {
     const odin = await createOdin();
     const drafted = await odin.draft("analyst");

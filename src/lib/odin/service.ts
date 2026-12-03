@@ -927,6 +927,18 @@ export class OdinService {
     if (task.classification > ROLE_CLEARANCE[role]) {
       return { ok: false as const, error: "That task is above this role's exercise clearance." };
     }
+    const course = this.world.courses.find((item) => item.id === task.courseId);
+    if (!course || course.status !== "tasked") {
+      return { ok: false as const, error: "That course is not being tasked. Its tasks cannot change." };
+    }
+    // A finished task stays finished, so a settled course cannot be undone one task at a time.
+    if (task.status === "done" && status !== "done") {
+      return { ok: false as const, error: "That task is already done." };
+    }
+    // Setting a task to the status it already has changes nothing and is not logged again.
+    if (task.status === status) {
+      return { ok: true as const, picture: await this.picture(role, false) };
+    }
     task.status = status;
     this.queue({
       by,
@@ -938,8 +950,7 @@ export class OdinService {
       classification: task.classification,
     });
     const siblings = this.world.tasks.filter((item) => item.courseId === task.courseId);
-    const course = this.world.courses.find((item) => item.id === task.courseId);
-    if (course && course.status === "tasked" && siblings.length && siblings.every((item) => item.status === "done")) {
+    if (siblings.length && siblings.every((item) => item.status === "done")) {
       this.settle(course);
     }
     await this.flush();
