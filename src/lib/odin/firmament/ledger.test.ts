@@ -92,6 +92,29 @@ describe("Firmament ledger", () => {
     assert.deepEqual(verdict, { ok: false, length: 2, brokenAt: 0, reason: "entry contents altered" });
   });
 
+  it("detects a field the hash does not cover, added to a stored entry", async () => {
+    // The hash names only the record fields. An extra top-level field on a stored row must not pass.
+    const signer = generateSigner();
+    const seeded = new Ledger(new MemoryStore(), { authorizedSigners: [signer.publicKey] });
+    await seeded.append(RECORD, signer);
+    const rows = await seeded.entries();
+    rows[0] = { ...rows[0]!, shownToObserver: "CUI" } as Entry;
+    const verdict = await new Ledger(new ServedStore(rows), { authorizedSigners: [signer.publicKey] }).verify();
+    assert.deepEqual(verdict, { ok: false, length: 1, brokenAt: 0, reason: "entry fields altered" });
+  });
+
+  it("detects a stored entry with a record field removed", async () => {
+    const signer = generateSigner();
+    const seeded = new Ledger(new MemoryStore(), { authorizedSigners: [signer.publicKey] });
+    await seeded.append(RECORD, signer);
+    const rows = await seeded.entries();
+    const { subject: _subject, ...withoutSubject } = rows[0]!;
+    rows[0] = withoutSubject as Entry;
+    const verdict = await new Ledger(new ServedStore(rows), { authorizedSigners: [signer.publicKey] }).verify();
+    assert.equal(verdict.ok, false);
+    assert.equal(verdict.reason, "entry fields altered");
+  });
+
   it("detects a broken chain link", async () => {
     const signer = generateSigner();
     const seeded = new Ledger(new MemoryStore(), { authorizedSigners: [signer.publicKey] });

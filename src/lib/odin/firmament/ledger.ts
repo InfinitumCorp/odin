@@ -50,6 +50,26 @@ function entryBody(e: Omit<Entry, "hash" | "signature">) {
   return canonicalize({ seq, prevHash, timestamp, signer, type, product, actor, subject, payload });
 }
 
+const ENTRY_FIELDS = [
+  "seq",
+  "prevHash",
+  "timestamp",
+  "signer",
+  "type",
+  "product",
+  "actor",
+  "subject",
+  "payload",
+  "hash",
+  "signature",
+] as const;
+
+/** True when the stored row has exactly the entry's fields, no more and no fewer. */
+function hasExactlyEntryFields(entry: Entry): boolean {
+  const keys = Object.keys(entry);
+  return keys.length === ENTRY_FIELDS.length && ENTRY_FIELDS.every((field) => Object.hasOwn(entry, field));
+}
+
 export class Ledger {
   private readonly authorized: Set<string>;
   private readonly store: LedgerStore;
@@ -122,6 +142,9 @@ export class Ledger {
       const fail = (reason: string): VerifyResult => ({ ok: false, length: all.length, brokenAt: i, reason });
       if (e.seq !== i) return fail("sequence gap or reorder");
       if (e.prevHash !== prev) return fail("chain link broken");
+      // Only the fields the chain names may appear on a stored entry. An extra field is not covered
+      // by the hash, so it would be an unverified change to what a reader sees.
+      if (!hasExactlyEntryFields(e)) return fail("entry fields altered");
       const { hash, signature, ...rest } = e;
       if (sha256Hex(entryBody(rest)) !== hash) return fail("entry contents altered");
       if (!verifySignature(e.signer, hash, signature)) return fail("invalid signature");
