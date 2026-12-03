@@ -12,7 +12,7 @@ Run before every commit:
 npm run check    # lint + typecheck + tests
 ```
 
-- `npm run lint`: MIL rules (no analytics, ads or Cognito code; no committed env files or key literals), then the typecheck.
+- `npm run lint`: MIL rules (no analytics, ads or Amazon-hosted sign-in code; no committed env files or key literals), then the typecheck.
 - `npm run typecheck`: strict TypeScript over the Worker path (`tsconfig.json`).
 - `npm run build`: the same typecheck. Wrangler bundles the Worker at deploy time; nothing is emitted here.
 - `npm test`: Node test runner.
