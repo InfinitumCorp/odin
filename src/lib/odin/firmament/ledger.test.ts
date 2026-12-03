@@ -4,6 +4,7 @@ import { canonicalize, sha256Hex } from "./canonical.ts";
 import { generateSigner } from "./keys.ts";
 import { GENESIS, Ledger, type Entry, type RecordInput } from "./ledger.ts";
 import { MemoryStore, type LedgerStore } from "./store.ts";
+import { merkleRoot } from "./merkle.ts";
 
 const RECORD: RecordInput = {
   type: "audit",
@@ -164,3 +165,20 @@ describe("Firmament ledger under concurrent writes", () => {
     assert.deepEqual(await ledger.verify(), { ok: true, length: 25 });
   });
 });
+
+describe("Firmament Merkle root", () => {
+  const A = "a".repeat(64);
+  const B = "b".repeat(64);
+  const C = "c".repeat(64);
+
+  it("does not give a list and the same list with its last entry repeated the same root", () => {
+    assert.notEqual(merkleRoot([A, B, C]), merkleRoot([A, B, C, C]));
+  });
+
+  it("changes when any entry changes or is reordered", () => {
+    const root = merkleRoot([A, B, C]);
+    assert.notEqual(root, merkleRoot([A, C, B]));
+    assert.notEqual(root, merkleRoot([A, B, "d".repeat(64)]));
+  });
+});
+

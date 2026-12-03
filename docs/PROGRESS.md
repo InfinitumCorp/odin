@@ -74,6 +74,11 @@ Not in the gate: `src/lib/odin/api.ts` and `src/routes/**`, the TanStack console
 - A Cumulus ID token whose `iat` is more than 30 seconds in the future is refused (401). Test: `src/lib/odin/http.test.ts`.
 - Gate: 64 tests pass.
 
+### 9. Merkle root does not duplicate an odd entry
+- Before: an odd node was paired with a copy of itself, so [A,B,C] and [A,B,C,C] had the same root. The published root is the custody comparison point.
+- Now: an odd node is promoted, and the leaf count is folded into the root. Tests in `src/lib/odin/firmament/ledger.test.ts`.
+- Gate: 69 tests pass.
+
 ### Not changed, flagged for William
 - `.github/workflows/auto-deploy.yml` (on `main`) deploys the Worker to Cloudflare production every 30 minutes once a `CLOUDFLARE_API_TOKEN` secret exists. The secret is not set, so every run is a no-op. This branch does not touch it. Adding the secret would start production deploys from `main`.
 
