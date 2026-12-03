@@ -93,6 +93,22 @@ Not in the gate: `src/lib/odin/api.ts` and `src/routes/**`, the TanStack console
 - Before: an unexpected exception was returned to the caller as `{ ok: false, error: <message> }` with 500.
 - Now: the caller gets "The exercise backend failed." and the error name goes to the Worker log. Expected errors (400, 403, 413, 503) keep their messages.
 
+### 13. Audience: `azp` cannot stand in for `aud`
+- Before: a token with `aud: "someone-else"` and `azp` set to our client passed the audience check.
+- Now: `aud` must name the client. `azp` counts only when the token has no `aud` at all.
+- Test: `src/lib/odin/http.test.ts` (token addressed to another audience gets 401). Gate: 72 tests pass.
+
+### 14. The ledger head is checked on write, not assumed
+- Before: `Ledger.append` read the head, then wrote. That held inside one isolate. A store shared with a second writer could take the same `seq` twice.
+- Now: `LedgerStore.append(entry, expectedLength)` writes only if the store still holds that many entries. A lost race re-reads the head and retries (up to 16 attempts, then the write fails with an error and nothing is written).
+- Test: two ledgers over one yielding store, 20 concurrent writes, every `seq` unique, chain verifies at length 20.
+- This is the precondition for a durable store. It does not make the ledger durable yet (see "Open" below).
+
+### Open: what a durable ledger needs before it can ship
+- The ledger is still memory only. Signing keys are generated per isolate (`createOdin`), and the exercise world is rebuilt on start. A persisted ledger alone would fail verification after a restart, because its signers would no longer be authorized, and the picture would not match its history.
+- Needs a decision from William: where the signer keys live (a Worker secret, or Durable Object storage), and whether the exercise world is persisted with the ledger or a restart is still a new exercise.
+- Console server functions (`src/lib/odin/api.ts`) still take `role` from the client and do not go through Cumulus ID. They sit outside the gate, so they are not changed here. Anyone who can reach the console's server functions can act as commander until they are routed through the Worker's signed API.
+
 ### Not changed, flagged for William
 - `.github/workflows/auto-deploy.yml` (on `main`) deploys the Worker to Cloudflare production every 30 minutes once a `CLOUDFLARE_API_TOKEN` secret exists. The secret is not set, so every run is a no-op. This branch does not touch it. Adding the secret would start production deploys from `main`.
 

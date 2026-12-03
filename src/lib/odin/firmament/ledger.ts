@@ -43,6 +43,8 @@ export interface VerifyResult {
 
 export const GENESIS = "0".repeat(64);
 
+const MAX_APPEND_ATTEMPTS = 16;
+
 function entryBody(e: Omit<Entry, "hash" | "signature">) {
   const { seq, prevHash, timestamp, signer, type, product, actor, subject, payload } = e;
   return canonicalize({ seq, prevHash, timestamp, signer, type, product, actor, subject, payload });
@@ -77,19 +79,24 @@ export class Ledger {
       return Promise.reject(new Error("Firmament: signer is not authorized to write to this ledger"));
     }
     const write = this.writing.then(async () => {
-      const head = await this.store.last();
-      const unsigned = {
-        ...input,
-        seq: head ? head.seq + 1 : 0,
-        prevHash: head ? head.hash : GENESIS,
-        timestamp: this.clock().toISOString(),
-        signer: signer.publicKey,
-      };
-      const body = entryBody(unsigned);
-      const hash = sha256Hex(body);
-      const entry: Entry = { ...unsigned, hash, signature: signer.sign(hash) };
-      await this.store.append(entry);
-      return entry;
+      // The store may be shared with another writer (another isolate). A conditional append
+      // that loses the race is retried on the new head, so the chain never forks.
+      for (let attempt = 0; attempt < MAX_APPEND_ATTEMPTS; attempt++) {
+        const head = await this.store.last();
+        const length = head ? head.seq + 1 : 0;
+        const unsigned = {
+          ...input,
+          seq: length,
+          prevHash: head ? head.hash : GENESIS,
+          timestamp: this.clock().toISOString(),
+          signer: signer.publicKey,
+        };
+        const body = entryBody(unsigned);
+        const hash = sha256Hex(body);
+        const entry: Entry = { ...unsigned, hash, signature: signer.sign(hash) };
+        if (await this.store.append(entry, length)) return entry;
+      }
+      throw new Error("Firmament: the ledger head kept moving; the record was not written");
     });
     // A failed write must not block the writes queued behind it.
     this.writing = write.catch(() => undefined);

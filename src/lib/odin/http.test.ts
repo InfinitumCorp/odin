@@ -107,6 +107,8 @@ describe("ODIN° HTTP API sign-in", () => {
   it("rejects an expired token, a wrong audience, a wrong issuer and an unsigned algorithm", async () => {
     assert.equal((await call("picture?role=observer", { token: await mint({ exp: NOW / 1000 - 3600 }) })).status, 401);
     assert.equal((await call("picture?role=observer", { token: await mint({ aud: "someone-else" }) })).status, 401);
+    // Issued to our client (azp) but addressed to another audience: refused.
+    assert.equal((await call("picture?role=observer", { token: await mint({ aud: "someone-else", azp: CLIENT }) })).status, 401);
     assert.equal((await call("picture?role=observer", { token: await mint({ iss: "https://evil.example" }) })).status, 401);
     assert.equal((await call("picture?role=observer", { token: await mint({}, { alg: "none" }) })).status, 401);
   });

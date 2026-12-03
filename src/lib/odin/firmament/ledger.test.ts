@@ -23,8 +23,10 @@ class ServedStore implements LedgerStore {
   async last() {
     return this.rows[this.rows.length - 1];
   }
-  async append(entry: Entry) {
+  async append(entry: Entry, expectedLength: number) {
+    if (this.rows.length !== expectedLength) return false;
     this.rows.push(entry);
+    return true;
   }
   async all() {
     return this.rows.map((row) => ({ ...row }));
@@ -148,14 +150,29 @@ describe("Firmament ledger under concurrent writes", () => {
       await new Promise((resolve) => setTimeout(resolve, 0));
       return this.rows[this.rows.length - 1];
     }
-    async append(entry: Entry) {
+    async append(entry: Entry, expectedLength: number) {
       await new Promise((resolve) => setTimeout(resolve, 0));
+      if (this.rows.length !== expectedLength) return false;
       this.rows.push(entry);
+      return true;
     }
     async all() {
       return this.rows.slice();
     }
   }
+
+  it("keeps one unbroken chain when two writers share the store", async () => {
+    const owner = generateSigner();
+    const store = new YieldingStore();
+    // Two ledgers over one store: each serialises its own writes, so they only meet at the store.
+    const first = new Ledger(store, { authorizedSigners: [owner.publicKey] });
+    const second = new Ledger(store, { authorizedSigners: [owner.publicKey] });
+    const writes = Array.from({ length: 20 }, (_, i) => (i % 2 ? first : second).append(RECORD, owner));
+    const written = await Promise.all(writes);
+    // Every write got its own sequence number: no two writers forked the same seq.
+    assert.deepEqual(written.map((e) => e.seq).sort((a, b) => a - b), Array.from({ length: 20 }, (_, i) => i));
+    assert.deepEqual(await first.verify(), { ok: true, length: 20 });
+  });
 
   it("keeps one unbroken chain when many writes arrive at once", async () => {
     const owner = generateSigner();

@@ -168,8 +168,11 @@ export async function verifyCumulusIdToken(
   if (!valid) throw new CumulusIdError("bad signature");
 
   if (payload.iss !== issuer) throw new CumulusIdError("wrong issuer");
-  const audiences = Array.isArray(payload.aud) ? payload.aud : [payload.aud];
-  if (!audiences.includes(clientId) && payload.azp !== clientId) throw new CumulusIdError("wrong audience");
+  // `aud` must name this client. `azp` alone counts only when the token has no `aud`;
+  // a token addressed to another audience is refused even if it was issued to this client.
+  const audiences: unknown[] = Array.isArray(payload.aud) ? payload.aud : payload.aud === undefined ? [] : [payload.aud];
+  const audienceOk = audiences.length > 0 ? audiences.includes(clientId) : payload.azp === clientId;
+  if (!audienceOk) throw new CumulusIdError("wrong audience");
   if (typeof payload.exp !== "number" || now >= payload.exp * 1000 + CLOCK_SKEW_MS) {
     throw new CumulusIdError("token expired");
   }
