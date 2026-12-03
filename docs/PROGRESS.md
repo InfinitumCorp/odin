@@ -145,6 +145,10 @@ Not in the gate: `src/lib/odin/api.ts` and `src/routes/**`, the TanStack console
 - Now: the same limits (400 and 500), answered with 400.
 - Test: `src/lib/odin/architect.test.ts`. Gate: 84 tests pass.
 
+### 23. README states the new rules
+- README "Sign-in" section now records: Architect is analyst at most with a `runId`, the no-store headers, and that commander notes and commander messages are TS.
+- Docs only. Gate unchanged at 84 tests.
+
 ### Open: what a durable ledger needs before it can ship
 - The ledger is still memory only. Signing keys are generated per isolate (`createOdin`), and the exercise world is rebuilt on start. A persisted ledger alone would fail verification after a restart, because its signers would no longer be authorized, and the picture would not match its history.
 - Needs a decision from William: where the signer keys live (a Worker secret, or Durable Object storage), and whether the exercise world is persisted with the ledger or a restart is still a new exercise.

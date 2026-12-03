@@ -41,6 +41,10 @@ Roles are exercise clearances, not accounts. Observer is CUI. Analyst is SECRET.
 
 Every picture, and every result that carries one, has an `eon` field with the E(O)N™ feed state. Health reports it too.
 
+Architect runs at analyst clearance at most. A commander request to Architect gets 403. Every Architect request carries a `runId` (1 to 128 letters, digits, `.`, `:`, `-`, `_`), echoed back. ODIN° and Architect answers are `no-store`, with no sniffing and no referrer.
+
+A commander's note on an approval or rejection, and a message from the commander on FABRIC™, is filed at TS. A message from an analyst is filed at SECRET. A role reads only what its clearance allows; the rest is redacted.
+
 ## Sign-in
 
 ODIN°™ signs people in with Cumulus ID (`id.cumuluscloud.app`). No app-local passcode or password. The API verifies the ES256 ID token against the issuer's keys, checking issuer, audience, expiry and not-before.
