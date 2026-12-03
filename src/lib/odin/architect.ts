@@ -36,6 +36,9 @@ export const ARCHITECT_ACTIONS: ArchitectAction[] = [
  */
 const ARCHITECT_ROLES = new Set(["observer", "analyst"]);
 const RUN_ID = /^[A-Za-z0-9._:-]{1,128}$/;
+/** The same limits the ODIN° HTTP routes apply (see schemas.ts). */
+const ASK_MAX = 400;
+const NOTE_MAX = 500;
 
 type ArchitectRole = "observer" | "analyst";
 
@@ -122,6 +125,7 @@ export async function handleArchitectRequest(
   if (action === "ask_picture") {
     const question = String(payload.question ?? "").trim();
     if (!question) return respond({ ok: false, runId, error: "A question is required." }, { status: 400 });
+    if (question.length > ASK_MAX) return respond({ ok: false, runId, error: `A question is at most ${ASK_MAX} characters.` }, { status: 400 });
     return respond({ ok: true, runId, result: await odin.ask(role, question, ARCHITECT_ACTOR) });
   }
   if (action === "list_courses") {
@@ -131,6 +135,7 @@ export async function handleArchitectRequest(
   if (action === "file_note") {
     const note = String(payload.note ?? "").trim();
     if (!note) return respond({ ok: false, runId, error: "A note is required." }, { status: 400 });
+    if (note.length > NOTE_MAX) return respond({ ok: false, runId, error: `A note is at most ${NOTE_MAX} characters.` }, { status: 400 });
     const result = await odin.observe(role, note, ARCHITECT_ACTOR);
     return respond({ ok: result.ok, runId, result }, { status: result.ok ? 200 : 400 });
   }

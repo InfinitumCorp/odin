@@ -105,6 +105,22 @@ describe("Architect action contract", () => {
     assert.equal(((await ok.json()) as { runId: string }).runId, "run.2026-12-03:01_a");
   });
 
+  it("applies the same length limits to a question and a note as the ODIN° routes", async () => {
+    const env = { ARCHITECT_PRODUCT_TOKEN: TOKEN };
+    const longQuestion = await call("ask_picture", {
+      method: "POST",
+      token: TOKEN,
+      body: JSON.stringify({ runId: "run-len-1", payload: { role: "observer", question: "q".repeat(401) } }),
+    }, env);
+    assert.equal(longQuestion.status, 400);
+    const longNote = await call("file_note", {
+      method: "POST",
+      token: TOKEN,
+      body: JSON.stringify({ runId: "run-len-2", payload: { role: "analyst", note: "n".repeat(501) } }),
+    }, env);
+    assert.equal(longNote.status, 400);
+  });
+
   it("refuses an action it does not know", async () => {
     const res = await call("approve_course", {
       method: "POST",

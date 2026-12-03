@@ -140,6 +140,11 @@ Not in the gate: `src/lib/odin/api.ts` and `src/routes/**`, the TanStack console
 - Before: the "drafted for approval" audit entry was fixed at SECRET whatever the course was.
 - Now: it takes the course's own level. Covered by the existing draft tests. Gate: 83 tests pass.
 
+### 22. Architect questions and notes have the ODIN° length limits
+- Before: Architect `ask_picture` and `file_note` accepted any length within the 16 KiB body cap, while the ODIN° routes cap a question at 400 and a note at 500 characters.
+- Now: the same limits (400 and 500), answered with 400.
+- Test: `src/lib/odin/architect.test.ts`. Gate: 84 tests pass.
+
 ### Open: what a durable ledger needs before it can ship
 - The ledger is still memory only. Signing keys are generated per isolate (`createOdin`), and the exercise world is rebuilt on start. A persisted ledger alone would fail verification after a restart, because its signers would no longer be authorized, and the picture would not match its history.
 - Needs a decision from William: where the signer keys live (a Worker secret, or Durable Object storage), and whether the exercise world is persisted with the ledger or a restart is still a new exercise.
