@@ -844,7 +844,7 @@ export class OdinService {
         actor: "SCALVS.ai™",
         subject: course.id,
         summary: `Drafted “${course.title}” for commander approval. Not tasked.`,
-        classification: 2,
+        classification: course.classification,
       });
     }
     await this.flush();

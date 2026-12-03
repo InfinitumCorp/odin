@@ -136,6 +136,10 @@ Not in the gate: `src/lib/odin/api.ts` and `src/routes/**`, the TanStack console
 - Now: an analyst's message is SECRET and a commander's is TS. Its audit entry follows the same level. The picture hides what the role cannot read, as it does for field notes.
 - Test: `src/lib/odin/service.test.ts` (commander text redacted for an analyst; analyst text visible; ledger verifies). Gate: 83 tests pass.
 
+### 21. A draft is logged at its course's level
+- Before: the "drafted for approval" audit entry was fixed at SECRET whatever the course was.
+- Now: it takes the course's own level. Covered by the existing draft tests. Gate: 83 tests pass.
+
 ### Open: what a durable ledger needs before it can ship
 - The ledger is still memory only. Signing keys are generated per isolate (`createOdin`), and the exercise world is rebuilt on start. A persisted ledger alone would fail verification after a restart, because its signers would no longer be authorized, and the picture would not match its history.
 - Needs a decision from William: where the signer keys live (a Worker secret, or Durable Object storage), and whether the exercise world is persisted with the ledger or a restart is still a new exercise.
