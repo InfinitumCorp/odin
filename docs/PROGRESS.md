@@ -357,7 +357,7 @@ Not in the gate: `src/lib/odin/api.ts` and `src/routes/**`, the TanStack console
 ## Ship checklist (12-hour pass, 3 Dec 2026)
 
 Verified in this worktree and on a fresh clone of `feat/odin-mil-backend-12h`:
-- [x] Fresh clone, `npm ci` (0 vulnerabilities from `npm audit`, including dev dependencies), then `npm run check`: lint, strict typecheck, build, Worker package (dry run), 160 tests.
+- [x] Fresh clone of ebc1b85 (3 Dec, 09:40 MSK), `npm ci`, then `npm run check`: lint, strict typecheck, build, Worker package (dry run), smoke, 165 tests, all passing. `npm audit` reports 0 vulnerabilities.
 - [x] Release packaging: `npm run package` bundles the Worker with the pinned Wrangler. No upload.
 - [x] CI on the branch (`.github/workflows/ci.yml`, `ubuntu-latest` unless `CI_RUNNER` is set): green on the latest push.
 - [x] Secret and forbidden-SDK scan in `scripts/lint.mjs` (no committed env files, key literals, analytics, ad or Amazon sign-in code).
