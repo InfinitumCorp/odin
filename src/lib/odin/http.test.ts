@@ -301,6 +301,34 @@ describe("ODIN° HTTP methods and the issuer's keys", () => {
   });
 });
 
+describe("ODIN° request body cap", () => {
+  it("cuts off a chunked body past the cap without reading the whole stream", async () => {
+    const token = await mint({ sub: COMMANDER_SUB });
+    const chunk = new Uint8Array(4096).fill(0x61);
+    let pulled = 0;
+    // An endless body with no Content-Length: the server must stop reading, not buffer it.
+    const endless = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        pulled += 1;
+        if (pulled > 10_000) controller.close();
+        else controller.enqueue(chunk);
+      },
+    });
+    const res = await handleOdinRequest(
+      new Request("http://local/api/odin/ask", {
+        method: "POST",
+        headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+        body: endless,
+        duplex: "half",
+      } as RequestInit),
+      "ask",
+      { env: ENV, cid: { fetch: jwksFetch as typeof fetch, now: () => NOW } },
+    );
+    assert.equal(res.status, 413);
+    assert.ok(pulled < 20, `read ${pulled} chunks; the cap is about 4 chunks`);
+  });
+});
+
 describe("ODIN° unknown routes", () => {
   beforeEach(() => {
     clearCumulusIdKeyCache();

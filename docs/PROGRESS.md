@@ -268,3 +268,9 @@ Not in the gate: `src/lib/odin/api.ts` and `src/routes/**`, the TanStack console
 - Scope: this serializes one isolate only. Two isolates over one shared store are still covered by the ledger's conditional append (item 14), not by this queue. The durable store decision is still open.
 - Gate: 117 tests pass.
 
+### 44. The request body is cut off as it streams
+- Before: `readBoundedJson` read the whole body with `arrayBuffer()` and checked the size afterwards. A chunked body with no Content-Length was buffered whole before the 16 KiB cap applied.
+- Now: the body is read chunk by chunk and the reader is cancelled past the cap (413). The declared Content-Length is still checked first.
+- Test: `src/lib/odin/http.test.ts` (`ODIN° request body cap`): an endless chunked body is refused after a handful of chunks, not read to the end.
+- Gate: 118 tests pass.
+
