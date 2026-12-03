@@ -1,5 +1,6 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { getOdin } from "./store.server.ts";
+import { PayloadTooLargeError, readBoundedJson } from "./body.ts";
 
 /**
  * The :\ARCHITECT\™ action contract, from InfinitumCorp/architect.
@@ -77,7 +78,13 @@ export async function handleArchitectRequest(
   if (!known) {
     return Response.json({ error: `no action "${action}"` }, { status: 404 });
   }
-  const body = (await request.json().catch(() => ({}))) as { payload?: Record<string, unknown> };
+  let body: { payload?: Record<string, unknown> };
+  try {
+    body = (await readBoundedJson(request)) as { payload?: Record<string, unknown> };
+  } catch (error) {
+    if (error instanceof PayloadTooLargeError) return Response.json({ ok: false, error: error.message }, { status: 413 });
+    throw error;
+  }
   const payload = body.payload && typeof body.payload === "object" ? body.payload : {};
   const role = roleOf(payload);
   if (!role) return Response.json({ ok: false, error: "The role is not an exercise role." }, { status: 400 });

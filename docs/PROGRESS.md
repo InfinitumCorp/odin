@@ -58,3 +58,9 @@ Not in the gate: `src/lib/odin/api.ts` and `src/routes/**`, the TanStack console
 - Not yet covered: Architect actions (product token, no person) and the TanStack console server functions (`src/lib/odin/api.ts`, outside this gate).
 - Test: `src/lib/odin/service.test.ts` (records the subject, keeps it out of the picture, ledger still verifies).
 - Gate: 59 tests pass.
+
+### 6. Request bodies are capped at 16 KiB
+- Before: `request.json()` read any size, on the ODIN routes and the Architect action route.
+- Now: `src/lib/odin/body.ts` reads at most 16 KiB (checked on Content-Length and on the bytes read) and answers 413. Malformed JSON still gives an empty body, which the schema refuses with 400.
+- Tests: an oversized ODIN `ask` and an oversized Architect `file_note` both get 413.
+

@@ -160,4 +160,14 @@ describe("ODIN° HTTP API sign-in", () => {
     const res = await call("picture?role=admiral", { token: await mint() });
     assert.equal(res.status, 400);
   });
+
+  it("refuses an oversized body with 413 before it reads the question", async () => {
+    const token = await mint({ sub: COMMANDER_SUB });
+    const res = await call("ask", {
+      method: "POST",
+      token,
+      body: { role: "commander", question: "x".repeat(20 * 1024) },
+    });
+    assert.equal(res.status, 413);
+  });
 });

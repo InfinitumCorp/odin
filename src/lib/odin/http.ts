@@ -4,6 +4,7 @@ import { projectFeeds } from "./feeds.ts";
 import { getEon, getOdin } from "./store.server.ts";
 import { withEon, type EonEnv, type EonSource } from "./eon.ts";
 import { grantsRole, signIn, type CumulusIdClaims, type CumulusIdEnv } from "./cumulus-id.ts";
+import { PayloadTooLargeError, readBoundedJson } from "./body.ts";
 import type { Role } from "./types.ts";
 
 export type OdinHttpEnv = EonEnv & CumulusIdEnv;
@@ -28,6 +29,9 @@ function fail(error: unknown) {
   }
   if (error instanceof ClearanceError) {
     return json({ ok: false, error: error.message }, 403);
+  }
+  if (error instanceof PayloadTooLargeError) {
+    return json({ ok: false, error: error.message }, 413);
   }
   const message = error instanceof Error ? error.message : "The exercise backend failed.";
   return json({ ok: false, error: message }, 500);
@@ -116,7 +120,7 @@ export async function handleOdinRequest(
     }
     if (request.method !== "POST") return json({ ok: false, error: "Not found." }, 404);
 
-    const body: unknown = await request.json().catch(() => ({}));
+    const body: unknown = await readBoundedJson(request);
     if (path === "ask") {
       const data = askSchema.parse(body);
       const role = clearedRole(session, data.role);

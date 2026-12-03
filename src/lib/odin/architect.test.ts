@@ -74,4 +74,13 @@ describe("Architect action contract", () => {
     }, { ARCHITECT_PRODUCT_TOKEN: TOKEN });
     assert.equal(res.status, 404);
   });
+
+  it("refuses an oversized action body with 413 and does not run the action", async () => {
+    const res = await call(
+      "file_note",
+      { method: "POST", token: TOKEN, body: JSON.stringify({ payload: { role: "analyst", note: "x".repeat(20 * 1024) } }) },
+      { ARCHITECT_PRODUCT_TOKEN: TOKEN },
+    );
+    assert.equal(res.status, 413);
+  });
 });
