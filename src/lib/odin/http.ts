@@ -1,14 +1,15 @@
 import { ZodError } from "zod";
 import { askSchema, decideSchema, draftSchema, observationSchema, roleSchema, taskSchema, trafficSchema } from "./schemas.ts";
 import { projectFeeds } from "./feeds.ts";
-import { getEon, getOdin } from "./store.server.ts";
+import { getEon, getOdin, type LedgerEnv } from "./store.server.ts";
+import { LedgerConfigError } from "./firmament/keys.ts";
 import { withEon, type EonEnv, type EonSource } from "./eon.ts";
 import { grantsRole, signIn, type CumulusIdClaims, type CumulusIdEnv } from "./cumulus-id.ts";
 import { PayloadTooLargeError, readBoundedJson } from "./body.ts";
 import { respond } from "./respond.ts";
 import type { Role } from "./types.ts";
 
-export type OdinHttpEnv = EonEnv & CumulusIdEnv;
+export type OdinHttpEnv = EonEnv & CumulusIdEnv & LedgerEnv;
 
 export interface OdinHttpOptions {
   env?: OdinHttpEnv;
@@ -76,6 +77,10 @@ function fail(error: unknown) {
   if (error instanceof PayloadTooLargeError) {
     return json({ ok: false, error: error.message }, 413);
   }
+  if (error instanceof LedgerConfigError) {
+    // A configuration problem for the operator, not a caller error. Names no secret.
+    return json({ ok: false, error: error.message }, 503);
+  }
   // Internal messages stay in the Worker log. The caller gets a fixed line.
   console.error("ODIN° request failed:", error instanceof Error ? error.name : "non-error");
   return json({ ok: false, error: "The exercise backend failed." }, 500);
@@ -118,17 +123,24 @@ export async function handleOdinRequest(
   try {
     const env = options.env ?? {};
     if (request.method === "GET" && (path === "health" || path === "")) {
-      const odin = await getOdin();
+      const odin = await getOdin(env);
       const verify = await odin.verify();
       return json({
         ok: verify.ok,
         product: "ODIN°",
         exercise: "NORTHLANTERN",
         ledger: { ...verify, root: await odin.root() },
+        // "configured" when the signers come from the ledger seed; "ephemeral" when they were generated for this isolate.
+        signer: odin.signerMode,
         eon: (await (options.eon ?? getEon(env)).get()).status,
         auth: "Cumulus ID",
         note: "Simulated exercise. Not for operational use. Private ledger. No data sale.",
       });
+    }
+
+    // Health is public and GET-only. Another method is 405, not a sign-in challenge.
+    if (path === "health" && request.method !== "GET") {
+      return json({ ok: false, error: "Method not allowed." }, 405, { allow: "GET" });
     }
 
     const signed = await signIn(request, env, options.cid);
@@ -137,7 +149,7 @@ export async function handleOdinRequest(
       return json({ ok: false, error: signed.error }, signed.status, headers);
     }
     const session = signed.session;
-    const odin = await getOdin();
+    const odin = await getOdin(env);
     const eon = options.eon ?? getEon(env);
 
     if (request.method === "GET" && path === "session") {

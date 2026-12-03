@@ -1,7 +1,7 @@
 import { GEO_OFF, type GeoRouter } from "../geo/router.ts";
 import { Ledger, type RecordType } from "./firmament/ledger.ts";
 import { MemoryStore } from "./firmament/store.ts";
-import { generateSigner, type Signer } from "./firmament/keys.ts";
+import { generateSigner, signerFromSeed, type Signer } from "./firmament/keys.ts";
 import { composeScore, type RehearsalScore } from "./score.ts";
 import {
   CLASS_NAME,
@@ -388,6 +388,8 @@ export class OdinService {
   private readonly ledger: Ledger;
   private readonly signers: OdinSigners;
   private readonly now: () => Date;
+  /** "configured" when the signers come from the ledger seed; "ephemeral" when they were generated for this isolate. */
+  signerMode: "configured" | "ephemeral" = "ephemeral";
   private readonly geo: GeoRouter;
 
   constructor(ledger: Ledger, signers: OdinSigners, now: () => Date, geo: GeoRouter = GEO_OFF) {
@@ -1149,20 +1151,23 @@ export class OdinService {
   }
 }
 
-export async function createOdin(options?: { now?: () => Date; geo?: GeoRouter }) {
+export async function createOdin(options?: { now?: () => Date; geo?: GeoRouter; signerSeed?: Uint8Array }) {
   const now = options?.now ?? (() => new Date());
   const geo = options?.geo ?? GEO_OFF;
+  const seed = options?.signerSeed;
+  const make = (role: keyof OdinSigners) => (seed ? signerFromSeed(seed, role) : generateSigner());
   const signers: OdinSigners = {
-    system: generateSigner(),
-    observer: generateSigner(),
-    analyst: generateSigner(),
-    commander: generateSigner(),
+    system: make("system"),
+    observer: make("observer"),
+    analyst: make("analyst"),
+    commander: make("commander"),
   };
   const ledger = new Ledger(new MemoryStore(), {
     authorizedSigners: Object.values(signers).map((signer) => signer.publicKey),
     clock: now,
   });
   const service = new OdinService(ledger, signers, now, geo);
+  service.signerMode = seed ? "configured" : "ephemeral";
   await service.bootstrap();
   return service;
 }

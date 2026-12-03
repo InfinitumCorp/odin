@@ -203,6 +203,22 @@ Not in the gate: `src/lib/odin/api.ts` and `src/routes/**`, the TanStack console
 - Now: `after` and `limit` must be digits when present. Empty or non-digit values are 400.
 - Tests: `src/lib/odin/http.test.ts` (empty, space, `1e3`, empty limit added). Gate: 96 tests pass.
 
+### 34. Health rejects a non-GET with 405, not a sign-in challenge
+- Before: `POST /api/odin/health` went to sign-in and answered 401 or 503.
+- Now: 405 with `allow: GET`, before any sign-in check. Test in `src/lib/odin/http.test.ts`.
+
+### 35. The ledger signers can come from a seed
+- Before: every isolate generated four new Ed25519 signers, so a restart or a second isolate could never verify the other's entries.
+- Now: optional Worker secret `ODIN_LEDGER_SEED` (base64, at least 32 bytes). HKDF derives one stable key per role (`signerFromSeed`). `createOdin({ signerSeed })` uses them, and `OdinService.signerMode` is `configured` or `ephemeral`. Health reports `signer`.
+- Fails closed: a seed that is set but unusable (not base64, or under 32 bytes) gives 503 with a message that names no seed, and the exercise does not start. The failed start is not cached, so a fix takes effect on the next request.
+- `getOdin(env)` reads the seed on first start; the seed never appears in a response or a log.
+- Tests: `src/lib/odin/firmament/keys.test.ts` (parse rules, same seed and role give the same key, roles and seeds differ, cross-role signatures refused) and `src/lib/odin/ledger-seed.test.ts` (own process: bad seed is a 503 that is not cached, good seed reports `configured`).
+- Not done: a seed keeps the keys stable, but the ledger contents still live in memory per isolate, so the roots still differ between isolates. The durable store decision is still open (below).
+- Gate: 106 tests pass.
+
+### 36. Handoff: the picture route does not page
+- The handoff files listed `limit` and `after` on `GET /api/odin/picture`. Only the ledger pages. The handoff tables now match the router (`odin_work.ts`, `odin_work.js`).
+
 ### Open: what a durable ledger needs before it can ship
 - The ledger is still memory only. Signing keys are generated per isolate (`createOdin`), and the exercise world is rebuilt on start. A persisted ledger alone would fail verification after a restart, because its signers would no longer be authorized, and the picture would not match its history.
 - Needs a decision from William: where the signer keys live (a Worker secret, or Durable Object storage), and whether the exercise world is persisted with the ledger or a restart is still a new exercise.

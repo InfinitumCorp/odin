@@ -59,6 +59,8 @@ ODIN°™ signs people in with Cumulus ID (`id.cumuluscloud.app`). No app-local 
 
 Worker variables (not secrets): `CUMULUS_ID_CLIENT_ID`, `CUMULUS_ID_ISSUER` (optional, https only), `ODIN_ANALYST_SUBS`, `ODIN_COMMANDER_SUBS`.
 
+Worker secret: `ODIN_LEDGER_SEED`, optional. Base64 of at least 32 random bytes. It derives the four ledger signers with HKDF, so their public keys are the same after a restart. Unset, the signers are generated for each isolate and health reports `"signer": "ephemeral"`. Set but unusable, the exercise answers 503 rather than start with a random key. Set it with `wrangler secret put ODIN_LEDGER_SEED`; never commit it.
+
 The console's in-process server functions do not go through this HTTP sign-in yet.
 
 ## E(O)N™ MIL feed

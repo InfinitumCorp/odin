@@ -1,5 +1,5 @@
 import { createHash, timingSafeEqual } from "node:crypto";
-import { getOdin } from "./store.server.ts";
+import { getOdin, type LedgerEnv } from "./store.server.ts";
 import { PayloadTooLargeError, readBoundedJson } from "./body.ts";
 import { respond } from "./respond.ts";
 
@@ -55,7 +55,7 @@ function runIdOf(body: Record<string, unknown>): string | null {
   return typeof runId === "string" && RUN_ID.test(runId) ? runId : null;
 }
 
-export interface ArchitectEnv {
+export interface ArchitectEnv extends LedgerEnv {
   ARCHITECT_PRODUCT_TOKEN?: string;
   /** Previous name, still read for one release. */
   ARCHITCT_PRODUCT_TOKEN?: string;
@@ -118,7 +118,7 @@ export async function handleArchitectRequest(
   }
   if (!role) return respond({ ok: false, runId, error: "The role is not an exercise role." }, { status: 400 });
 
-  const odin = await getOdin();
+  const odin = await getOdin(env);
   if (action === "read_picture") {
     return respond({ ok: true, runId, result: await odin.picture(role) });
   }

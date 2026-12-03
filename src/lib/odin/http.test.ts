@@ -264,6 +264,14 @@ describe("ODIN° HTTP methods and the issuer's keys", () => {
     assert.equal(wrongPost.headers.get("allow"), "GET");
   });
 
+  it("answers health to any method other than GET with 405, before any sign-in challenge", async () => {
+    const res = await call("health", { method: "POST", body: {} });
+    assert.equal(res.status, 405);
+    assert.equal(res.headers.get("allow"), "GET");
+    const get = await call("health", { method: "GET" });
+    assert.equal(get.status, 200);
+  });
+
   it("keeps 404 for a route that does not exist, whatever the method", async () => {
     const token = await mint({ sub: COMMANDER_SUB });
     const res = await call("nope", { method: "PUT", token });
