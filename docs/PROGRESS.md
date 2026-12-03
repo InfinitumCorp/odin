@@ -278,3 +278,13 @@ Not in the gate: `src/lib/odin/api.ts` and `src/routes/**`, the TanStack console
 - `picture()` and the ask path call `ledger.verify()`, and every write returns a picture, so each request checks every signature. Measured in this isolate: 507 entries, one picture call about 122 ms, so the cost grows with the ledger and the session is quadratic.
 - Not changed here. An incremental verify (trust a verified prefix) would weaken the custody check for in-place edits to older rows, so it needs a decision: keep the full check and accept the cost, or verify incrementally with a periodic full audit.
 
+
+### 45. A stored entry carries only the fields the chain names
+- Before: `Ledger.verify()` hashed the named record fields and ignored everything else on a stored row, so an extra top-level field could be added to what a reader sees without failing the custody check.
+- Now: a row must have exactly the entry fields (`seq`, `prevHash`, `timestamp`, `signer`, `type`, `product`, `actor`, `subject`, `payload`, `hash`, `signature`), or verify reports `entry fields altered`.
+- Tests: `src/lib/odin/firmament/ledger.test.ts` (an added field, a removed record field). Gate: 120 tests pass.
+
+### 46. Session and feeds routes have tests; handoff lists feeds
+- `GET /api/odin/session` and `GET /api/odin/feeds` had no route tests. Added: the session answers the verified grant and username without echoing a subject; an observer cannot ask for analyst feeds (403); a wrong method is 405 with `allow: GET`; a bad role is 400; feeds never contain a subject.
+- The handoff API list (`odin_work.ts`, `.js`, `.py`) was missing `GET /api/odin/feeds`. Added.
+- Gate: 127 tests pass.

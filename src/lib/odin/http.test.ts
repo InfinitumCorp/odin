@@ -405,3 +405,62 @@ describe("ODIN° HTTP response headers", () => {
     assert.equal(res.headers.get("referrer-policy"), "no-referrer");
   });
 });
+
+describe("ODIN° session and feeds routes", () => {
+  beforeEach(() => {
+    clearCumulusIdKeyCache();
+    keyFetches = 0;
+  });
+
+  it("answers the session with the verified grant and username, and no subject", async () => {
+    const res = await call("session", { token: await mint({ sub: COMMANDER_SUB, preferred_username: "cmdr-test" }) });
+    assert.equal(res.status, 200);
+    const body = (await res.text());
+    assert.deepEqual(JSON.parse(body), { ok: true, username: "cmdr-test", grant: "commander" });
+    assert.ok(!body.includes(COMMANDER_SUB), "the subject is not echoed back");
+  });
+
+  it("answers the session as an observer for a signed-in subject with no grant", async () => {
+    const res = await call("session", { token: await mint() });
+    const body = (await res.json()) as { grant: string; username: string | null };
+    assert.equal(body.grant, "observer");
+    assert.equal(body.username, "lantern-test");
+  });
+
+  it("refuses the session without a Cumulus ID token", async () => {
+    assert.equal((await call("session")).status, 401);
+  });
+
+  it("serves the feeds to a session at or below the requested clearance, and never the subject", async () => {
+    const token = await mint({ sub: OBSERVER_SUB });
+    const ok = await call("feeds?role=observer", { token });
+    assert.equal(ok.status, 200);
+    const text = await ok.text();
+    const body = JSON.parse(text) as { sources: unknown[]; objects: unknown[]; entities: unknown[]; launches: unknown[] };
+    assert.equal(body.sources.length, 3);
+    assert.ok(Array.isArray(body.objects) && Array.isArray(body.entities));
+    assert.equal(body.launches.length, 1);
+    assert.ok(!text.includes(OBSERVER_SUB), "the subject is not in the feeds");
+    assert.ok(!text.includes(COMMANDER_SUB) && !text.includes(ANALYST_SUB), "no other subject is in the feeds");
+  });
+
+  it("does not let an observer ask for analyst feeds", async () => {
+    const res = await call("feeds?role=analyst", { token: await mint({ sub: OBSERVER_SUB }) });
+    assert.equal(res.status, 403);
+  });
+
+  it("answers a wrong method on feeds and session with 405 and the allowed method", async () => {
+    const token = await mint();
+    const post = await call("feeds", { method: "POST", token, body: { role: "observer" } });
+    assert.equal(post.status, 405);
+    assert.equal(post.headers.get("allow"), "GET");
+    const sessionPost = await call("session", { method: "POST", token, body: {} });
+    assert.equal(sessionPost.status, 405);
+    assert.equal(sessionPost.headers.get("allow"), "GET");
+  });
+
+  it("answers feeds with a bad role as 400 once signed in", async () => {
+    const res = await call("feeds?role=admin", { token: await mint() });
+    assert.equal(res.status, 400);
+  });
+});
