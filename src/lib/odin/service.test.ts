@@ -290,4 +290,23 @@ describe("ODIN° exercise backend", () => {
     const hidden = observer.ledger.map((entry) => entry.summary ?? "").join("\n");
     assert.doesNotMatch(hidden, /203\.0\.113\.10|example\.test|Geo routing/);
   });
+
+  it("records the verified Cumulus ID subject on the private ledger, not in the picture", async () => {
+    let now = new Date("2026-11-05T00:00:00Z");
+    const odin = await createOdin({ now: () => now });
+    now = new Date("2026-11-05T00:00:20Z");
+    await odin.draft("analyst", "sub-analyst-0001");
+    const course = (await odin.picture("commander")).courses.find((item) => !isRedacted(item) && item.status === "draft");
+    assert.ok(course && !isRedacted(course));
+    await odin.decide("commander", course.id, "approve", undefined, "sub-commander-0001");
+    const entries = await odin.rawEntries();
+    const drafted = entries.find((entry) => entry.subject === course.id && entry.actor === "SCALVS.ai™");
+    assert.equal(drafted?.payload.by, "sub-analyst-0001");
+    const approved = entries.find((entry) => entry.subject === course.id && entry.type === "audit" && String(entry.payload.summary).startsWith("Approved"));
+    assert.equal(approved?.payload.by, "sub-commander-0001");
+    const view = JSON.stringify(await odin.picture("commander"));
+    assert.equal(view.includes("sub-commander-0001"), false);
+    assert.equal(view.includes("sub-analyst-0001"), false);
+    assert.equal((await odin.verify()).ok, true);
+  });
 });

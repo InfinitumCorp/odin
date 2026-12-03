@@ -118,6 +118,8 @@ interface Pending {
   subject: string;
   summary: string;
   classification: ClassLevel;
+  /** Verified Cumulus ID subject of the person who acted, when a person did. Kept on the private ledger only. */
+  by?: string;
   geo?: {
     country: string | null;
     categories: string[];
@@ -440,6 +442,7 @@ export class OdinService {
           payload: {
             summary: entry.summary,
             classification: CLASS_NAME[entry.classification],
+            ...(entry.by ? { by: entry.by } : {}),
             ...(entry.geo ? { geo: entry.geo } : {}),
           },
         },
@@ -703,7 +706,7 @@ export class OdinService {
     };
   }
 
-  async ask(role: Role, question: string) {
+  async ask(role: Role, question: string, by?: string) {
     await this.catchUp();
     const q = question.toLowerCase();
     const ceiling = ROLE_CLEARANCE[role];
@@ -804,6 +807,7 @@ export class OdinService {
 
     const asked = await this.noteGeo(`Asked the picture: ${question.slice(0, 180)}`, question);
     this.queue({
+      by,
       type: "audit",
       signer: role,
       actor: ROLE_ACTOR[role],
@@ -817,7 +821,7 @@ export class OdinService {
     return { ok: true as const, answer: lines.join(" "), cites };
   }
 
-  async draft(role: Role) {
+  async draft(role: Role, by?: string) {
     await this.catchUp();
     if (ROLE_CLEARANCE[role] < 2) {
       return {
@@ -834,6 +838,7 @@ export class OdinService {
       this.world.courses.push(course);
       count += 1;
       this.queue({
+        by,
         type: "audit",
         signer: role,
         actor: "SCALVS.ai™",
@@ -851,7 +856,7 @@ export class OdinService {
     };
   }
 
-  async decide(role: Role, courseId: string, decision: "approve" | "reject", note?: string) {
+  async decide(role: Role, courseId: string, decision: "approve" | "reject", note?: string, by?: string) {
     await this.catchUp();
     if (role !== "commander") {
       return {
@@ -874,6 +879,7 @@ export class OdinService {
         alert.courseId = undefined;
       }
       this.queue({
+        by,
         type: "audit",
         signer: "commander",
         actor: ROLE_ACTOR.commander,
@@ -897,6 +903,7 @@ export class OdinService {
       });
     }
     this.queue({
+      by,
       type: "audit",
       signer: "commander",
       actor: ROLE_ACTOR.commander,
@@ -908,7 +915,7 @@ export class OdinService {
     return { ok: true as const, picture: await this.picture(role, false) };
   }
 
-  async advanceTask(role: Role, taskId: string, status: "in-progress" | "done") {
+  async advanceTask(role: Role, taskId: string, status: "in-progress" | "done", by?: string) {
     await this.catchUp();
     if (ROLE_CLEARANCE[role] < 2) {
       return { ok: false as const, error: "An observer can read the picture. An analyst or the commander updates a task." };
@@ -920,6 +927,7 @@ export class OdinService {
     }
     task.status = status;
     this.queue({
+      by,
       type: "audit",
       signer: role,
       actor: ROLE_ACTOR[role],
@@ -1041,7 +1049,7 @@ export class OdinService {
     });
   }
 
-  async sendTraffic(role: Role, to: string, body: string) {
+  async sendTraffic(role: Role, to: string, body: string, by?: string) {
     await this.catchUp();
     if (ROLE_CLEARANCE[role] < 2) {
       return { ok: false as const, error: "An observer cannot send on FABRIC™. An analyst or the commander can." };
@@ -1062,6 +1070,7 @@ export class OdinService {
       `${to}\n${body}`,
     );
     this.queue({
+      by,
       type: "audit",
       signer: role,
       actor: ROLE_ACTOR[role],
@@ -1074,7 +1083,7 @@ export class OdinService {
     return { ok: true as const, picture: await this.picture(role, false) };
   }
 
-  async observe(role: Role, note: string) {
+  async observe(role: Role, note: string, by?: string) {
     await this.catchUp();
     const item: Observation = {
       id: this.nextId("obs"),
@@ -1086,6 +1095,7 @@ export class OdinService {
     this.world.observations.unshift(item);
     const filed = await this.noteGeo(`Field note from ${item.author}: ${note.slice(0, 180)}`, note);
     this.queue({
+      by,
       type: "provenance",
       signer: role,
       actor: "[HRVST]™",
@@ -1105,6 +1115,14 @@ export class OdinService {
   /** Merkle root over the private ledger entry hashes. Published on health so custody can be compared. */
   async root() {
     return this.ledger.root();
+  }
+
+  /**
+   * Raw private ledger entries, including who acted (`payload.by`). Not routed over HTTP:
+   * the picture's ledger view carries only the summary and hash.
+   */
+  async rawEntries() {
+    return this.ledger.entries();
   }
 }
 

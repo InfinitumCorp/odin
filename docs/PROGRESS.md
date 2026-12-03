@@ -45,3 +45,16 @@ Not in the gate: `src/lib/odin/api.ts` and `src/routes/**`, the TanStack console
 - Gate: 57 tests pass.
 - README: API table now lists health, session and ledger routes and the sign-in rules; Worker variables documented (no secrets).
 - Handoff: removed the route file that does not exist; added session and the Cumulus ID module.
+
+### 4. Ledger writes are serial
+- Bug: `Ledger.append` read the chain head, then wrote the next entry, across awaits. Two overlapping requests in one Worker isolate could both write `seq` N+1, and `verify()` then reported a sequence gap or reorder.
+- Fix: appends run one at a time through a promise queue. A failed write does not block the writes behind it.
+- Test: 25 concurrent appends over a store that yields on every read and write (`src/lib/odin/firmament/ledger.test.ts`).
+
+### 5. Who acted is on the private ledger
+- Before: a commander approval was recorded as the `commander` role. Nothing said which person.
+- Now: every human route (ask, courses, decisions, tasks, traffic, observations) passes the verified Cumulus ID subject into the service. It is stored as `payload.by` on that ledger entry only. The picture's ledger view carries summary and hash, not `by`, so it does not reach any role.
+- `OdinService.rawEntries()` exposes raw entries for tests. It is not routed over HTTP.
+- Not yet covered: Architect actions (product token, no person) and the TanStack console server functions (`src/lib/odin/api.ts`, outside this gate).
+- Test: `src/lib/odin/service.test.ts` (records the subject, keeps it out of the picture, ledger still verifies).
+- Gate: 59 tests pass.

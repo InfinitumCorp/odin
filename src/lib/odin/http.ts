@@ -120,35 +120,35 @@ export async function handleOdinRequest(
     if (path === "ask") {
       const data = askSchema.parse(body);
       const role = clearedRole(session, data.role);
-      return json(await withEon(eon, await odin.ask(role, data.question)));
+      return json(await withEon(eon, await odin.ask(role, data.question, session.sub)));
     }
     if (path === "courses") {
       const data = draftSchema.parse(body);
-      const result = await withEon(eon, await odin.draft(clearedRole(session, data.role)));
+      const result = await withEon(eon, await odin.draft(clearedRole(session, data.role), session.sub));
       return json(result, result.ok ? 200 : 403);
     }
     if (path === "decisions") {
       const data = decideSchema.parse(body);
       const role = clearedRole(session, data.role);
-      const result = await withEon(eon, await odin.decide(role, data.courseId, data.decision, data.note));
+      const result = await withEon(eon, await odin.decide(role, data.courseId, data.decision, data.note, session.sub));
       return json(result, result.ok ? 200 : 403);
     }
     if (path === "tasks") {
       const data = taskSchema.parse(body);
       const role = clearedRole(session, data.role);
-      const result = await withEon(eon, await odin.advanceTask(role, data.taskId, data.status));
+      const result = await withEon(eon, await odin.advanceTask(role, data.taskId, data.status, session.sub));
       return json(result, result.ok ? 200 : 403);
     }
     if (path === "traffic") {
       const data = trafficSchema.parse(body);
       const role = clearedRole(session, data.role);
-      const result = await withEon(eon, await odin.sendTraffic(role, data.to, data.body));
+      const result = await withEon(eon, await odin.sendTraffic(role, data.to, data.body, session.sub));
       return json(result, result.ok ? 200 : 403);
     }
     if (path === "observations") {
       const data = observationSchema.parse(body);
       const role = clearedRole(session, data.role);
-      return json(await withEon(eon, await odin.observe(role, data.note)));
+      return json(await withEon(eon, await odin.observe(role, data.note, session.sub)));
     }
     return json({ ok: false, error: "Not found." }, 404);
   } catch (error) {
