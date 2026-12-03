@@ -74,7 +74,8 @@ function readTrack(raw: unknown, frame: string): TrackView | null {
   return {
     id,
     name,
-    source: text(row.source, 40) ?? "E(O)N™",
+    // The source is E(O)N™ by construction. A feed row cannot label its own fix as another product.
+    source: "E(O)N™",
     note: text(row.note) ?? "Emitter fix from E(O)N™ MIL.",
     grid,
     frame,

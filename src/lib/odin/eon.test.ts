@@ -184,3 +184,18 @@ describe("E(O)N™ MIL feed", () => {
     assert.equal(clash.tracks.filter((track) => track.id === "eon-emitter-1").length, 1);
   });
 });
+
+describe("E(O)N™ feed rows", () => {
+  it("labels every fix E(O)N™, whatever source a row claims", () => {
+    const parsed = parseEonFeed({
+      tick: 7,
+      tracks: [
+        { id: "eon-spoofed-source", name: "Fix", source: "ODIN°™", grid: "E 1 m · N 2 m", confidence: "0.5" },
+      ],
+    });
+    assert.ok(parsed);
+    assert.equal(parsed.tracks.length, 1);
+    assert.equal(parsed.tracks[0].source, "E(O)N™");
+    assert.equal(parsed.tracks[0].classification, "CUI");
+  });
+});
