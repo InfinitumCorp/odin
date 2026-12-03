@@ -278,6 +278,7 @@ Not in the gate: `src/lib/odin/api.ts` and `src/routes/**`, the TanStack console
 ### Open: every request re-verifies the whole ledger
 - `picture()` and the ask path call `ledger.verify()`, and every write returns a picture, so each request checks every signature. Measured in this isolate: 507 entries, one picture call about 122 ms, so the cost grows with the ledger and the session is quadratic.
 - Not changed here. An incremental verify (trust a verified prefix) would weaken the custody check for in-place edits to older rows, so it needs a decision: keep the full check and accept the cost, or verify incrementally with a periodic full audit.
+- Measured on 3 Dec (memoized signatures, in this isolate, median of 5 `picture()` calls): 500 entries 16 ms, 1000 entries 21 ms, 2000 entries 46 ms, 4000 entries 84 ms. Roughly 20 microseconds per entry, so the cost is linear in ledger length per request. A `GET /api/odin/ledger` also walks the Merkle root, so it costs about twice that.
 
 
 ### 45. A stored entry carries only the fields the chain names
@@ -379,7 +380,7 @@ Known, not fixed in this pass (each one is in the queue for William):
 - [ ] `src/lib/odin/api.ts` (console server functions) imports `@tanstack/*`, which is not a dependency. It is outside the typecheck. Its Cumulus ID gate is covered by `console-auth.ts` tests only.
 - [x] The legacy `/architct/v1` path and the `ARCHITCT_PRODUCT_TOKEN` name are removed (item 58). A code search of InfinitumCorp found no caller.
 - [x] Rate limits are declared in `wrangler.toml` as three `[[ratelimits]]` bindings (namespace ids 7401 to 7403, chosen here; they must be unique in the Cloudflare account). `wrangler deploy --dry-run` lists all three. Not yet exercised against a live account.
-- [ ] Every picture re-verifies the whole ledger (signature checks are memoized; the chain is re-walked).
+- [ ] Every picture re-verifies the whole ledger (signature checks are memoized; the chain is re-walked). Measured: 84 ms per picture at 4000 entries (see the open item above).
 
 Needs William (also in `_WILLIAM-6H-QUEUE.md`):
 - [ ] Decide the ledger store (see above). Until decided, the ledger restarts with each isolate.
