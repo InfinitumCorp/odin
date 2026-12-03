@@ -68,3 +68,24 @@ describe("ODIN° Worker routing", () => {
     assert.equal(architectLookalike.status, 404);
   });
 });
+
+describe("ODIN° Worker rate limit on every route", () => {
+  it("answers 429 with retry-after before any route runs, keyed by the client address", async () => {
+    const keys: string[] = [];
+    const env: WorkerEnv = {
+      ODIN_RATE_LIMITER: {
+        async limit({ key }) {
+          keys.push(key);
+          return { success: false };
+        },
+      },
+    };
+    const res = await send("/api/odin/health", { headers: { "cf-connecting-ip": "203.0.113.77" } }, env);
+    assert.equal(res.status, 429);
+    assert.ok(Number(res.headers.get("retry-after")) >= 1);
+    assert.equal(res.headers.get("cache-control"), "no-store");
+    assert.deepEqual(keys, ["address:203.0.113.77"]);
+    const architect = await send("/architect/v1/actions", { headers: { "cf-connecting-ip": "203.0.113.77" } }, env);
+    assert.equal(architect.status, 429, "the same budget covers Architect and the relay");
+  });
+});

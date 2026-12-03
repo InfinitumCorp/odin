@@ -503,3 +503,64 @@ describe("ODIN° issuer key use", () => {
     assert.equal(await verdict({ key_ops: ["encrypt"] }), 401);
   });
 });
+
+describe("ODIN° HTTP rate limits", () => {
+  beforeEach(() => {
+    clearCumulusIdKeyCache();
+    keyFetches = 0;
+  });
+
+  it("refuses a signed read the rate limiter denies, with retry-after and no picture work", async () => {
+    const keys: string[] = [];
+    const env: OdinHttpEnv = {
+      ...ENV,
+      ODIN_RATE_LIMITER: {
+        async limit({ key }) {
+          keys.push(key);
+          return { success: false };
+        },
+      },
+    };
+    const res = await call("picture?role=observer", { token: await mint(), env });
+    assert.equal(res.status, 429);
+    assert.equal(res.headers.get("retry-after") !== null, true);
+    assert.equal(res.headers.get("cache-control"), "no-store");
+    assert.deepEqual(keys, [`read:${OBSERVER_SUB}`], "budget is per verified subject");
+  });
+
+  it("counts a signed write under the write budget, keyed by the subject", async () => {
+    const keys: string[] = [];
+    const env: OdinHttpEnv = {
+      ...ENV,
+      ODIN_RATE_LIMITER: {
+        async limit({ key }) {
+          keys.push(key);
+          return { success: true };
+        },
+      },
+    };
+    const res = await call("observations", {
+      method: "POST",
+      token: await mint({ sub: OBSERVER_SUB }),
+      body: { role: "observer", note: "Quiet on the east side." },
+      env,
+    });
+    assert.notEqual(res.status, 429);
+    assert.deepEqual(keys, [`write:${OBSERVER_SUB}`]);
+  });
+
+  it("does not count requests that fail sign-in against a subject budget", async () => {
+    const keys: string[] = [];
+    const env: OdinHttpEnv = {
+      ...ENV,
+      ODIN_RATE_LIMITER: {
+        async limit({ key }) {
+          keys.push(key);
+          return { success: true };
+        },
+      },
+    };
+    assert.equal((await call("picture?role=observer", { env })).status, 401);
+    assert.deepEqual(keys, []);
+  });
+});

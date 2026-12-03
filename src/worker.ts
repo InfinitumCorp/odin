@@ -4,8 +4,9 @@ import { handleArchitectRequest, type ArchitectEnv } from "./lib/odin/architect.
 import { handleOdinRequest } from "./lib/odin/http.ts";
 import type { EonEnv } from "./lib/odin/eon.ts";
 import type { CumulusIdEnv } from "./lib/odin/cumulus-id.ts";
+import { clientAddress, consumeRate, RULES, type RateLimitEnv } from "./lib/odin/ratelimit.ts";
 
-export type WorkerEnv = EonEnv & ArchitectEnv & CumulusIdEnv;
+export type WorkerEnv = EonEnv & ArchitectEnv & CumulusIdEnv & RateLimitEnv;
 
 /**
  * Cloudflare Worker entry for the ODIN° exercise API.
@@ -15,6 +16,20 @@ export type WorkerEnv = EonEnv & ArchitectEnv & CumulusIdEnv;
 export default {
   async fetch(request: Request, env: WorkerEnv = {}): Promise<Response> {
     noteGeoEnv(env.INFINITUM_GEO_ENABLED);
+    // Every request, on every route, counts against its client address before any work is done.
+    const address = await consumeRate(RULES.address, clientAddress(request), env);
+    if (!address.ok) {
+      return new Response("Too many requests. Try again later.", {
+        status: 429,
+        headers: {
+          "content-type": "text/plain; charset=utf-8",
+          "retry-after": String(address.retryAfter),
+          "cache-control": "no-store",
+          "x-content-type-options": "nosniff",
+          "referrer-policy": "no-referrer",
+        },
+      });
+    }
     const url = new URL(request.url);
     if (url.pathname === "/api/labyrinth") return proxyLabyrinthRequest(request, env.LBRNTH_ENDPOINT, "odin");
     const prefix = "/api/odin";

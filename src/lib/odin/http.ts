@@ -8,14 +8,17 @@ import { grantsRole, signIn, type CumulusIdClaims, type CumulusIdEnv } from "./c
 import { PayloadTooLargeError, readBoundedJson } from "./body.ts";
 import { respond } from "./respond.ts";
 import type { Role } from "./types.ts";
+import { consumeRate, RULES, type RateLimitEnv, type RateStore } from "./ratelimit.ts";
 
-export type OdinHttpEnv = EonEnv & CumulusIdEnv & LedgerEnv;
+export type OdinHttpEnv = EonEnv & CumulusIdEnv & LedgerEnv & RateLimitEnv;
 
 export interface OdinHttpOptions {
   env?: OdinHttpEnv;
   eon?: EonSource;
   /** Test seam for the Cumulus ID key fetch and clock. */
   cid?: { fetch?: typeof fetch; now?: () => number };
+  /** Test seam for the per-subject rate limits. Defaults to the isolate's store. */
+  rates?: RateStore;
 }
 
 const LEDGER_PAGE_MAX = 500;
@@ -55,6 +58,10 @@ function methodOrNotFound(path: string, allowed: "GET" | "POST") {
     return json({ ok: false, error: "Method not allowed." }, 405, { allow: allowed === "GET" ? "POST" : "GET" });
   }
   return json({ ok: false, error: "Not found." }, 404);
+}
+
+function tooMany(retryAfter: number) {
+  return json({ ok: false, error: "Too many requests. Try again later." }, 429, { "retry-after": String(retryAfter) });
 }
 
 /** The role a request asks for is above what its Cumulus ID session is granted. */
@@ -152,6 +159,9 @@ export async function handleOdinRequest(
       return json({ ok: false, error: signed.error }, signed.status, headers);
     }
     const session = signed.session;
+    // Per subject, so one person's bursts do not use up another person's budget on a shared address.
+    const gate = await consumeRate(request.method === "GET" ? RULES.read : RULES.write, session.sub, env, options.rates);
+    if (!gate.ok) return tooMany(gate.retryAfter);
     const odin = await getOdin(env);
     const eon = options.eon ?? getEon(env);
 
