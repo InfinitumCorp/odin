@@ -333,7 +333,7 @@ Not in the gate: `src/lib/odin/api.ts` and `src/routes/**`, the TanStack console
 ### 54. Rate limits on every route, per address and per subject
 - Before: nothing limited request rates. A signed client could call picture or ask as fast as the Worker allowed, each call re-verifying the whole ledger.
 - Now: `src/lib/odin/ratelimit.ts`. Every request counts against its client address (`cf-connecting-ip`, 300 a minute), on any route, before any work. A signed request then counts against its verified subject: 240 a minute for reads, 60 for writes. A refusal is 429 with `retry-after`, and does no picture or ledger work.
-- A Worker rate-limit binding named `ODIN_RATE_LIMITER` decides when present. A binding that throws is a refusal (fail closed). Without it, each isolate counts on its own, which is a floor, not a global limit. The binding is not declared in `wrangler.toml` yet (see the queue).
+- Worker rate-limit bindings `ODIN_RATE_ADDRESS`, `ODIN_RATE_READ` and `ODIN_RATE_WRITE` decide when present. A binding that throws is a refusal (fail closed). Without one, each isolate counts on its own, which is a floor, not a global limit.
 - Tests: `src/lib/odin/ratelimit.test.ts` (fixed windows, bounded map, binding and fail-closed), `src/lib/odin/http.test.ts` (per-subject budget, write key, no budget spent on a failed sign-in), `src/worker.test.ts` (address gate covers Architect and the relay).
 - README HTTP section states the budgets and the 429.
 
@@ -347,6 +347,12 @@ Not in the gate: `src/lib/odin/api.ts` and `src/routes/**`, the TanStack console
 - Test: `src/lib/geo/router.test.ts` (routing forced on with an unreadable dataset returns no note, never throws).
 - New `npm run smoke` (`scripts/smoke-worker.mjs`): starts `wrangler dev --local` on the bundle, checks health answers 200 with no request failure, the signed picture refuses without a token, and the root answers. It is in `npm run check`, so a Worker-only failure now fails the gate.
 - Gate: 162 tests pass.
+
+### 57. Rate-limit bindings are declared in wrangler.toml
+- Before: `wrangler.toml` declared no rate-limit bindings, so in a deployed Worker every rate limit counted per isolate, and the README said the bindings decided the count.
+- Now: three `[[ratelimits]]` entries, `ODIN_RATE_ADDRESS` (300/60s), `ODIN_RATE_READ` (240/60s) and `ODIN_RATE_WRITE` (60/60s), matching `RULES` in `src/lib/odin/ratelimit.ts`. Namespace ids 7401 to 7403 are chosen in this repo and must be unique in the account.
+- Checked: `wrangler deploy --dry-run` lists all three bindings with their limits; `npm run smoke` passes. Not exercised against a live account, and nothing was deployed.
+- README, RELEASE-NOTES and this checklist updated to match.
 
 ## Ship checklist (12-hour pass, 3 Dec 2026)
 
@@ -364,7 +370,7 @@ Known, not fixed in this pass (each one is in the queue for William):
 - [ ] The ledger and exercise world are in memory. The Durable Object store is built and tested but not bound. Needs his decision (binding, migration, whether the world persists).
 - [ ] `src/lib/odin/api.ts` (console server functions) imports `@tanstack/*`, which is not a dependency. It is outside the typecheck. Its Cumulus ID gate is covered by `console-auth.ts` tests only.
 - [ ] The legacy `/architct/v1` path and the `ARCHITCT_PRODUCT_TOKEN` name are still served, kept for one release. Remove them once nothing calls them.
-- [ ] Rate limits are per isolate unless the `ODIN_RATE_ADDRESS`, `ODIN_RATE_READ` and `ODIN_RATE_WRITE` bindings are declared in `wrangler.toml` (namespace ids needed from the dashboard).
+- [x] Rate limits are declared in `wrangler.toml` as three `[[ratelimits]]` bindings (namespace ids 7401 to 7403, chosen here; they must be unique in the Cloudflare account). `wrangler deploy --dry-run` lists all three. Not yet exercised against a live account.
 - [ ] Every picture re-verifies the whole ledger (signature checks are memoized; the chain is re-walked).
 
 Needs William (also in `_WILLIAM-6H-QUEUE.md`):
