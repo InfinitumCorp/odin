@@ -464,3 +464,35 @@ describe("ODIN° session and feeds routes", () => {
     assert.equal(res.status, 400);
   });
 });
+
+describe("ODIN° issuer key use", () => {
+  beforeEach(() => {
+    clearCumulusIdKeyCache();
+  });
+
+  const serveKey = (extra: Record<string, unknown>) => async () =>
+    Response.json({ keys: [{ kty: "EC", crv: "P-256", x: publicJwk.x, y: publicJwk.y, kid: "k1", ...extra }] });
+
+  async function verdict(extra: Record<string, unknown>) {
+    // Each verdict reads its own key set: a cached key from an earlier case must not decide this one.
+    clearCumulusIdKeyCache();
+    const token = await mint();
+    const res = await handleOdinRequest(
+      new Request("http://local/api/odin/session", { headers: { authorization: `Bearer ${token}` } }),
+      "session",
+      { env: ENV, cid: { fetch: serveKey(extra) as typeof fetch, now: () => NOW } },
+    );
+    return res.status;
+  }
+
+  it("accepts a key the issuer marks for signing or leaves unmarked", async () => {
+    assert.equal(await verdict({ use: "sig", alg: "ES256", key_ops: ["verify"] }), 200);
+    assert.equal(await verdict({}), 200);
+  });
+
+  it("refuses a key marked for encryption, another algorithm, or without verify", async () => {
+    assert.equal(await verdict({ use: "enc" }), 401);
+    assert.equal(await verdict({ alg: "ES384" }), 401);
+    assert.equal(await verdict({ key_ops: ["encrypt"] }), 401);
+  });
+});

@@ -49,6 +49,9 @@ interface Jwk {
   x?: string;
   y?: string;
   kid?: string;
+  use?: string;
+  alg?: string;
+  key_ops?: string[];
 }
 
 interface JwksCache {
@@ -124,11 +127,22 @@ async function loadKeys(jwksUrl: string, fetcher: FetchLike, now: number, force:
   return keys;
 }
 
+/**
+ * A published key is used to verify ES256 signatures only. A key the issuer marks for
+ * encryption, another algorithm, or without `verify` is not a signing key for this service.
+ */
+function usableForVerify(jwk: Jwk): boolean {
+  if (jwk.use !== undefined && jwk.use !== "sig") return false;
+  if (jwk.alg !== undefined && jwk.alg !== "ES256") return false;
+  if (jwk.key_ops !== undefined && !(Array.isArray(jwk.key_ops) && jwk.key_ops.includes("verify"))) return false;
+  return true;
+}
+
 async function signingKey(issuer: string, kid: string, fetcher: FetchLike, now: number): Promise<CryptoKey> {
   const jwksUrl = `${issuer}/protocol/openid-connect/certs`;
   let jwk = (await loadKeys(jwksUrl, fetcher, now, false)).get(kid);
   if (!jwk) jwk = (await loadKeys(jwksUrl, fetcher, now, true)).get(kid);
-  if (!jwk || jwk.kty !== "EC" || jwk.crv !== "P-256" || !jwk.x || !jwk.y) {
+  if (!jwk || jwk.kty !== "EC" || jwk.crv !== "P-256" || !jwk.x || !jwk.y || !usableForVerify(jwk)) {
     throw new CumulusIdError("unknown signing key");
   }
   return crypto.subtle.importKey(

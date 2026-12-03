@@ -288,3 +288,8 @@ Not in the gate: `src/lib/odin/api.ts` and `src/routes/**`, the TanStack console
 - `GET /api/odin/session` and `GET /api/odin/feeds` had no route tests. Added: the session answers the verified grant and username without echoing a subject; an observer cannot ask for analyst feeds (403); a wrong method is 405 with `allow: GET`; a bad role is 400; feeds never contain a subject.
 - The handoff API list (`odin_work.ts`, `.js`, `.py`) was missing `GET /api/odin/feeds`. Added.
 - Gate: 127 tests pass.
+
+### 47. The issuer's keys are used for signing only
+- Before: any EC P-256 key with a matching `kid` verified a token, whatever the key said it was for. A key marked `use: enc`, another `alg`, or without `verify` in `key_ops` was accepted.
+- Now: such a key is not a signing key for this service. The token is refused (401, unknown signing key).
+- Tests: `src/lib/odin/http.test.ts` (`ODIN° issuer key use`), each case reads its own key set. Gate: 129 tests pass.
