@@ -34,7 +34,11 @@ export default {
     }
     return new Response("ODIN° exercise API. GET /api/odin/health", {
       status: url.pathname === "/" ? 200 : 404,
-      headers: { "content-type": "text/plain; charset=utf-8" },
+      headers: {
+        "content-type": "text/plain; charset=utf-8",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "no-referrer",
+      },
     });
   },
 };

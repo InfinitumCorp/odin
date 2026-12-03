@@ -242,3 +242,21 @@ Not in the gate: `src/lib/odin/api.ts` and `src/routes/**`, the TanStack console
 ### Not changed, flagged for William
 - `.github/workflows/auto-deploy.yml` (on `main`) deploys the Worker to Cloudflare production every 30 minutes once a `CLOUDFLARE_API_TOKEN` secret exists. The secret is not set, so every run is a no-op. This branch does not touch it. Adding the secret would start production deploys from `main`.
 
+### 39. Ledger page cursor on a full last page
+- Before: `next` was set whenever a page was exactly full, so a ledger that ended exactly at a page boundary pointed at an empty page.
+- Now: `next` is set only when an entry follows the page. Test in `src/lib/odin/http.test.ts`.
+
+### 40. Unknown ODIN° routes are 404 without a sign-in check
+- Before: an unknown route with no token answered 401, which made route existence depend on sign-in order.
+- Now: an unknown path is 404 for any caller. Known routes still need a Cumulus ID session (401/503 as before).
+- Test: `src/lib/odin/http.test.ts` (`ODIN° unknown routes`).
+
+### 41. Architect answers 503 when it is not configured
+- Before: with no `ARCHITECT_PRODUCT_TOKEN` set, every Architect call answered 401 "invalid token", which looked like a bad caller token.
+- Now: no product token configured is 503 "not configured", the same as Cumulus ID sign-in. A wrong or missing bearer with a token configured is still 401.
+- Tests: `src/lib/odin/architect.test.ts`, `src/lib/odin/service.test.ts`.
+
+### 42. The plain-text root carries the same safe headers
+- The `/` pointer and the 404 on other paths now send `x-content-type-options: nosniff` and `referrer-policy: no-referrer`. Test in `src/worker.test.ts`.
+- README HTTP section states the 404 and Architect 503 rules.
+- Gate: 116 tests pass.

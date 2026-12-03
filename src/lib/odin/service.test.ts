@@ -252,7 +252,8 @@ describe("ODIN° exercise backend", () => {
         method: "POST",
         body: JSON.stringify({ payload: { role: "commander", note: "Tunnel mouth is clear." } }),
       }), "file_note");
-      assert.equal(open.status, 401);
+      // Not configured at all is 503: the operator must set the token, the caller did nothing wrong.
+      assert.equal(open.status, 503);
       process.env.ARCHITCT_PRODUCT_TOKEN = "product-token";
       const wrong = await handleArchitectRequest(new Request("http://local/architect/v1/actions/file_note", {
         method: "POST",

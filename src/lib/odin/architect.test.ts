@@ -25,8 +25,10 @@ describe("Architect action contract", () => {
       assert.equal(listed.status, 200);
       const names = ((await listed.json()) as { name: string }[]).map((action) => action.name);
       assert.ok(names.includes("read_picture"));
+      // Not configured at all: 503, the operator's problem, not a bad caller token.
       const noEnv = await call("", { method: "GET", token: TOKEN }, {});
-      assert.equal(noEnv.status, 401);
+      assert.equal(noEnv.status, 503);
+      assert.match(((await noEnv.json()) as { error: string }).error, /not configured/);
     } finally {
       if (before !== undefined) process.env.ARCHITECT_PRODUCT_TOKEN = before;
     }

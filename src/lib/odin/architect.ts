@@ -87,6 +87,10 @@ export async function handleArchitectRequest(
   action: string,
   env?: ArchitectEnv,
 ): Promise<Response> {
+  // No product token configured is an operator problem: 503, as Cumulus ID sign-in does. It is not the caller's bad token.
+  if (!productToken(env)) {
+    return respond({ error: "Architect is not configured for this exercise service." }, { status: 503 });
+  }
   if (!authorized(request, env)) {
     return respond({ error: "invalid token" }, { status: 401 });
   }

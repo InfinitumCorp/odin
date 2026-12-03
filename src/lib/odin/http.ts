@@ -143,6 +143,9 @@ export async function handleOdinRequest(
       return json({ ok: false, error: "Method not allowed." }, 405, { allow: "GET" });
     }
 
+    // An unknown route is 404 whoever asks, so it is not worth a Cumulus ID check. Known routes still need a session.
+    if (!GET_PATHS.has(path) && !POST_PATHS.has(path)) return json({ ok: false, error: "Not found." }, 404);
+
     const signed = await signIn(request, env, options.cid);
     if (!signed.ok) {
       const headers = signed.status === 401 ? { "www-authenticate": "Bearer" } : undefined;

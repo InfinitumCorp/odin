@@ -301,6 +301,22 @@ describe("ODIN° HTTP methods and the issuer's keys", () => {
   });
 });
 
+describe("ODIN° unknown routes", () => {
+  beforeEach(() => {
+    clearCumulusIdKeyCache();
+    keyFetches = 0;
+  });
+
+  it("answers an unknown route 404 without asking for a Cumulus ID, and a known one still needs it", async () => {
+    const unknown = await call("nope");
+    assert.equal(unknown.status, 404);
+    const unknownPost = await call("nope", { method: "POST", body: {} });
+    assert.equal(unknownPost.status, 404);
+    const known = await call("picture?role=observer");
+    assert.equal(known.status, 401);
+  });
+});
+
 describe("ODIN° ledger paging", () => {
   beforeEach(() => {
     clearCumulusIdKeyCache();

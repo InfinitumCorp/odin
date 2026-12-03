@@ -37,7 +37,7 @@ Every route except health needs `Authorization: Bearer <Cumulus ID token>`. See 
 | POST | `/api/odin/traffic` | `{ role, to, body }` |
 | POST | `/api/odin/observations` | `{ role, note }` |
 
-A known route with the wrong method is 405, with an `allow` header. A Cumulus ID issuer that cannot be read is 503.
+A known route with the wrong method is 405, with an `allow` header. An unknown route is 404 without a sign-in check. A Cumulus ID issuer that cannot be read is 503. Architect answers 503 until `ARCHITECT_PRODUCT_TOKEN` is set, and 401 for a wrong bearer.
 
 Roles are exercise clearances, not accounts. Observer is CUI. Analyst is SECRET. Commander is TS.
 

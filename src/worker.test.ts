@@ -17,6 +17,8 @@ describe("ODIN° Worker routing", () => {
     assert.equal(root.status, 200);
     assert.match(root.headers.get("content-type") ?? "", /text\/plain/);
     assert.match(await root.text(), /GET \/api\/odin\/health/);
+    assert.equal(root.headers.get("x-content-type-options"), "nosniff");
+    assert.equal(root.headers.get("referrer-policy"), "no-referrer");
     const missing = await send("/no-such-path");
     assert.equal(missing.status, 404);
   });
