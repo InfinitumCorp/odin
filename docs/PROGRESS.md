@@ -176,6 +176,18 @@ Not in the gate: `src/lib/odin/api.ts` and `src/routes/**`, the TanStack console
 - Test: `src/lib/odin/service.test.ts` (reopen refused, repeat writes no ledger entry, late change refused, ledger verifies).
 - Gate: 92 tests pass.
 
+### 29. An unlabelled ledger entry is TS, not CUI
+- Before: a ledger entry whose classification was missing or unknown was read as CUI, so every role saw its summary.
+- Now: `ledgerLevel()` (exported from `service.ts`) reads only `CUI`, `SECRET` and `TS`. Anything else is TS, and the summary is withheld below the commander. The flush path always labels entries, so this changes nothing today; it stops a future unlabelled write from leaking.
+- Test: `src/lib/odin/service.test.ts` (`ledgerLevel`).
+
+### 30. The ledger route pages
+- Before: `GET /api/odin/ledger` returned every entry on every call.
+- Now: `?limit=1..500` and `?after=<seq>` return one page and `next` (the last seq on the page, or `null` on the last page). With no `limit`, the answer is unchanged. Bad values are 400. Paging applies the caller's clearance first, so a page never shows what the caller could not see.
+- Tests: `src/lib/odin/http.test.ts` (page chaining, last page, five bad requests).
+- README HTTP table updated, and the 405 and 503 rules stated.
+- Gate: 95 tests pass.
+
 ### Open: what a durable ledger needs before it can ship
 - The ledger is still memory only. Signing keys are generated per isolate (`createOdin`), and the exercise world is rebuilt on start. A persisted ledger alone would fail verification after a restart, because its signers would no longer be authorized, and the picture would not match its history.
 - Needs a decision from William: where the signer keys live (a Worker secret, or Durable Object storage), and whether the exercise world is persisted with the ledger or a restart is still a new exercise.

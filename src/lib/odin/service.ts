@@ -363,6 +363,17 @@ function courseFor(alert: Alert, id: string): Course | null {
   return null;
 }
 
+/**
+ * The clearance a ledger entry's summary is filed at. Fails closed: a missing or unknown
+ * label is TS, so an entry nobody labelled is shown to no role below the commander.
+ */
+export function ledgerLevel(classification: unknown): ClassLevel {
+  if (classification === "CUI") return 1;
+  if (classification === "SECRET") return 2;
+  if (classification === "TS") return 3;
+  return 3;
+}
+
 export interface OdinSigners {
   system: Signer;
   observer: Signer;
@@ -654,9 +665,7 @@ export class OdinService {
     const entries = await this.ledger.entries();
     const verify = await this.ledger.verify();
     const ledger: LedgerView[] = entries.map((entry) => {
-      const classification = String(entry.payload.classification ?? "CUI");
-      const level = classification === "TS" ? 3 : classification === "SECRET" ? 2 : 1;
-      const allowed = level <= ceiling;
+      const allowed = ledgerLevel(entry.payload.classification) <= ceiling;
       return {
         seq: entry.seq,
         at: entry.timestamp,

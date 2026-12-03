@@ -277,6 +277,45 @@ describe("ODIN° HTTP methods and the issuer's keys", () => {
   });
 });
 
+describe("ODIN° ledger paging", () => {
+  beforeEach(() => {
+    clearCumulusIdKeyCache();
+    keyFetches = 0;
+  });
+
+  it("returns the whole ledger when no limit is asked for, and pages it when one is", async () => {
+    const token = await mint({ sub: COMMANDER_SUB });
+    const full = await call("ledger?role=commander", { token });
+    assert.equal(full.status, 200);
+    const all = ((await full.json()) as { entries: Array<{ seq: number }> }).entries;
+    assert.ok(all.length >= 3, "the seeded exercise has several entries");
+    assert.equal(all.length, [...new Set(all.map((e) => e.seq))].length);
+
+    const first = await call("ledger?role=commander&limit=2", { token });
+    const page1 = (await first.json()) as { entries: Array<{ seq: number }>; next: number | null };
+    assert.deepEqual(page1.entries.map((e) => e.seq), all.slice(0, 2).map((e) => e.seq));
+    assert.equal(page1.next, all[1]!.seq);
+
+    const second = await call(`ledger?role=commander&limit=2&after=${page1.next}`, { token });
+    const page2 = (await second.json()) as { entries: Array<{ seq: number }>; next: number | null };
+    assert.deepEqual(page2.entries.map((e) => e.seq), all.slice(2, 4).map((e) => e.seq));
+    assert.ok(page2.entries.every((e) => e.seq > page1.next!));
+  });
+
+  it("gives null for next on the last page, and refuses a bad page request with 400", async () => {
+    const token = await mint({ sub: COMMANDER_SUB });
+    const huge = await call("ledger?role=commander&limit=500&after=999999", { token });
+    const empty = (await huge.json()) as { entries: unknown[]; next: unknown };
+    assert.equal(huge.status, 200);
+    assert.equal(empty.entries.length, 0);
+    assert.equal(empty.next, null);
+    for (const query of ["limit=0", "limit=501", "limit=abc", "after=-5", "after=x"]) {
+      const res = await call(`ledger?role=commander&${query}`, { token });
+      assert.equal(res.status, 400, query);
+    }
+  });
+});
+
 describe("ODIN° HTTP response headers", () => {
   it("tells caches and browsers to keep exercise answers, including the health answer, to themselves", async () => {
     const res = await call("health");

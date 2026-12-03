@@ -17,6 +17,29 @@ export interface OdinHttpOptions {
   cid?: { fetch?: typeof fetch; now?: () => number };
 }
 
+const LEDGER_PAGE_MAX = 500;
+
+/**
+ * Optional paging for the ledger view: `after` is the last seq the caller has (default: none),
+ * `limit` is how many entries to return (1 to 500). With no `limit`, every entry is returned, as before.
+ */
+function ledgerPage(params: URLSearchParams): { after: number; limit: number | null } {
+  const rawAfter = params.get("after");
+  const rawLimit = params.get("limit");
+  const after = rawAfter === null ? -1 : Number(rawAfter);
+  if (!Number.isInteger(after) || (rawAfter !== null && after < 0)) {
+    throw new BadPageError("after must be a ledger seq, 0 or more.");
+  }
+  if (rawLimit === null) return { after, limit: null };
+  const limit = Number(rawLimit);
+  if (!Number.isInteger(limit) || limit < 1 || limit > LEDGER_PAGE_MAX) {
+    throw new BadPageError(`limit must be from 1 to ${LEDGER_PAGE_MAX}.`);
+  }
+  return { after, limit };
+}
+
+class BadPageError extends Error {}
+
 const GET_PATHS = new Set(["session", "picture", "feeds", "ledger"]);
 const POST_PATHS = new Set(["ask", "courses", "decisions", "tasks", "traffic", "observations"]);
 
@@ -46,6 +69,9 @@ function fail(error: unknown) {
   }
   if (error instanceof ClearanceError) {
     return json({ ok: false, error: error.message }, 403);
+  }
+  if (error instanceof BadPageError) {
+    return json({ ok: false, error: error.message }, 400);
   }
   if (error instanceof PayloadTooLargeError) {
     return json({ ok: false, error: error.message }, 413);
@@ -129,12 +155,17 @@ export async function handleOdinRequest(
     if (request.method === "GET" && path === "ledger") {
       const role = clearedRole(session, roleSchema.parse(url.searchParams.get("role")));
       const picture = await odin.picture(role);
+      const page = ledgerPage(url.searchParams);
+      const entries = picture.ledger.filter((entry) => entry.seq > page.after);
+      const slice = page.limit === null ? entries : entries.slice(0, page.limit);
       return json({
         ok: picture.ledgerOk,
         head: picture.ledgerHead,
         length: picture.ledgerLength,
         root: await odin.root(),
-        entries: picture.ledger,
+        entries: slice,
+        // Present only when the caller asked for a page. The last seq on this page, to ask for the next one.
+        ...(page.limit === null ? {} : { next: slice.length === page.limit ? slice[slice.length - 1]!.seq : null }),
       });
     }
     if (request.method !== "POST") return methodOrNotFound(path, "POST");

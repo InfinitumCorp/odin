@@ -3,10 +3,22 @@ import { describe, it } from "node:test";
 import { encodeGeoIpList, encodeGeoSiteList, loadGeoCatalog } from "../geo/dat.ts";
 import { classifyText } from "../geo/policy.ts";
 import type { GeoRouter } from "../geo/router.ts";
-import { createOdin } from "./service.ts";
+import { createOdin, ledgerLevel } from "./service.ts";
 import { projectFeeds } from "./feeds.ts";
 import { ARCHITECT_ACTIONS, handleArchitectRequest } from "./architect.ts";
 import { isRedacted } from "./types.ts";
+
+describe("ODIN° ledger labels", () => {
+  it("files an entry at the level it is labelled, and an unknown or missing label at TS", () => {
+    assert.equal(ledgerLevel("CUI"), 1);
+    assert.equal(ledgerLevel("SECRET"), 2);
+    assert.equal(ledgerLevel("TS"), 3);
+    assert.equal(ledgerLevel(undefined), 3);
+    assert.equal(ledgerLevel(""), 3);
+    assert.equal(ledgerLevel("UNCLASSIFIED"), 3);
+    assert.equal(ledgerLevel("cui"), 3);
+  });
+});
 
 describe("ODIN° exercise backend", () => {
   it("withholds secret tracks from an observer and keeps the ledger intact", async () => {

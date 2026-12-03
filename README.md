@@ -27,7 +27,7 @@ Every route except health needs `Authorization: Bearer <Cumulus ID token>`. See 
 | GET | `/api/odin/session` | — (Cumulus ID session and granted clearance) |
 | GET | `/api/odin/picture` | `?role=observer\|analyst\|commander` |
 | GET | `/api/odin/feeds` | `?role=` |
-| GET | `/api/odin/ledger` | `?role=` (entries, head, root) |
+| GET | `/api/odin/ledger` | `?role=`, optional `&limit=1..500` and `&after=<seq>` to page (entries, head, root, `next`) |
 | GET | `/architect/v1/actions` | Architect action list |
 | POST | `/architect/v1/actions/{name}` | `{ runId, payload }` |
 | POST | `/api/odin/ask` | `{ role, question }` |
@@ -36,6 +36,8 @@ Every route except health needs `Authorization: Bearer <Cumulus ID token>`. See 
 | POST | `/api/odin/tasks` | `{ role, taskId, status }` |
 | POST | `/api/odin/traffic` | `{ role, to, body }` |
 | POST | `/api/odin/observations` | `{ role, note }` |
+
+A known route with the wrong method is 405, with an `allow` header. A Cumulus ID issuer that cannot be read is 503.
 
 Roles are exercise clearances, not accounts. Observer is CUI. Analyst is SECRET. Commander is TS.
 
