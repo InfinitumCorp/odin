@@ -28,7 +28,7 @@ Branch `feat/odin-mil-backend-12h`. Backend only. A simulation: no weapons-relea
 - The Firmament ledger and the exercise world are in memory. Signing keys come from `ODIN_LEDGER_SEED` (a Worker secret) or are generated per isolate. A restart with no seed starts a new ledger. The Durable Object store exists (`durable-store.ts`) but is not wired in. See docs/PROGRESS.md, "Open".
 - Every picture re-verifies the whole ledger. Cost grows with ledger length.
 - `src/lib/odin/api.ts` (console server functions) imports `@tanstack/*`, which is not a dependency of this package, so the typecheck excludes it. Its auth is covered by `console-auth.ts` tests only.
-- `npm audit`: 0 vulnerabilities on the release commit (run 3 Dec 2026).
+- `npm audit`: 3 high advisories, all dev-only (wrangler's local tooling: `miniflare`, `ws`). The only fix is a breaking wrangler upgrade (`npm audit fix --force`), so it is not applied. Not in the deployed Worker bundle.
 - The retired `/architct/v1` path and `ARCHITCT_PRODUCT_TOKEN` name were removed in this pass (no caller found in InfinitumCorp; the route now 404s). Use `ARCHITECT_PRODUCT_TOKEN` only.
 
 ### Breaking changes

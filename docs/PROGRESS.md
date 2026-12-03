@@ -366,6 +366,7 @@ Not in the gate: `src/lib/odin/api.ts` and `src/routes/**`, the TanStack console
 
 Verified in this worktree and on a fresh clone of `feat/odin-mil-backend-12h`:
 - [x] Fresh clone of ebc1b85 (3 Dec, 09:40 MSK), `npm ci`, then `npm run check`: lint, strict typecheck, build, Worker package (dry run), smoke, 165 tests, all passing. `npm audit` reports 0 vulnerabilities.
+- [x] Fresh clone of 23c3c18 (3 Dec, after 10:00 MSK), `npm ci`, then `npm run check`: lint, typecheck, package, smoke, 165 of 165 tests pass. Re-run of `npm audit` on the same clone: **3 high advisories, all in dev-only tooling** (`wrangler@4.170.0` pulls `miniflare` and `ws`; the fix is `npm audit fix --force`, a breaking wrangler upgrade). Not in the deployed bundle. Not upgraded without William's OK.
 - [x] Re-run in the 12-hour build worktree at c3183f0 (3 Dec, after 09:30 MSK): `npm run check` passes, 165 of 165 tests. `npm audit` (full tree) reports 0 vulnerabilities. CI on the last two pushes is green, and PR #10 is open, not merged.
 - [x] Release packaging: `npm run package` bundles the Worker with the pinned Wrangler. No upload.
 - [x] CI on the branch (`.github/workflows/ci.yml`, `ubuntu-latest` unless `CI_RUNNER` is set): green on the latest push.
