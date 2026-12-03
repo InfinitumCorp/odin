@@ -23,3 +23,10 @@ test("thin client sends real CID bearer; relay pins product and preserves centra
   const req = new Request("https://product.example/api/labyrinth", { method: "POST", headers: { authorization: "Bearer forged", "content-type": "application/json", "x-labyrinth": "1" }, body: JSON.stringify({ action: "list", product: "spoof" }) });
   assert.equal((await proxyLabyrinthRequest(req, "https://cid.example/api/labyrinth", "odin", async () => Response.json({ error: "revoked" }, { status: 401 }))).status, 401);
 });
+
+test("relay answers a body that is not JSON with 400, not 502", async () => {
+  const req = new Request("https://product.example/api/labyrinth", { method: "POST", headers: { authorization: "Bearer cid-session", "content-type": "application/json", "x-labyrinth": "1" }, body: "{not json" });
+  const res = await proxyLabyrinthRequest(req, "https://cid.example/api/labyrinth", "odin", async () => Response.json([], { status: 200 }));
+  assert.equal(res.status, 400);
+});
+
