@@ -131,6 +131,11 @@ Not in the gate: `src/lib/odin/api.ts` and `src/routes/**`, the TanStack console
 - Now: any note the commander writes with a decision is filed at TS (commander). With no note, the entry keeps the course's level, as before for rejections.
 - Test: `src/lib/odin/service.test.ts` (approve and reject notes are redacted for an analyst, visible to the commander, ledger still verifies). Gate: 82 tests pass.
 
+### 20. A FABRIC™ message is filed at its sender's clearance
+- Before: every FABRIC™ message was fixed at SECRET, so a commander's message text reached an analyst's picture.
+- Now: an analyst's message is SECRET and a commander's is TS. Its audit entry follows the same level. The picture hides what the role cannot read, as it does for field notes.
+- Test: `src/lib/odin/service.test.ts` (commander text redacted for an analyst; analyst text visible; ledger verifies). Gate: 83 tests pass.
+
 ### Open: what a durable ledger needs before it can ship
 - The ledger is still memory only. Signing keys are generated per isolate (`createOdin`), and the exercise world is rebuilt on start. A persisted ledger alone would fail verification after a restart, because its signers would no longer be authorized, and the picture would not match its history.
 - Needs a decision from William: where the signer keys live (a Worker secret, or Durable Object storage), and whether the exercise world is persisted with the ledger or a restart is still a new exercise.

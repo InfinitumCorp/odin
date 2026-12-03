@@ -254,6 +254,21 @@ describe("ODIN° exercise backend", () => {
     assert.equal((await odin.verify()).ok, true);
   });
 
+  it("files a FABRIC message at the sender's clearance, so a commander's text stays from an analyst", async () => {
+    const odin = await createOdin();
+    const commanderText = "Commander-only FABRIC text, 3 Dec.";
+    const analystText = "Analyst FABRIC text, 3 Dec.";
+    await odin.sendTraffic("commander", "Harbor Civil", commanderText);
+    await odin.sendTraffic("analyst", "LANTERN-3", analystText);
+    const analyst = await odin.picture("analyst");
+    const analystTraffic = JSON.stringify(analyst.traffic);
+    assert.ok(!analystTraffic.includes(commanderText), "analyst cannot read the commander's message");
+    assert.ok(analystTraffic.includes(analystText), "analyst reads its own level's message");
+    const commander = JSON.stringify((await odin.picture("commander")).traffic);
+    assert.ok(commander.includes(commanderText));
+    assert.equal((await odin.verify()).ok, true);
+  });
+
   it("answers from the picture and does not invent a weapon", async () => {
     const odin = await createOdin();
     const scene = await odin.ask("commander", "What is happening with the depot vehicle?");

@@ -1062,7 +1062,8 @@ export class OdinService {
       body,
       at: this.now().toISOString(),
       held: this.meshDegraded(),
-      classification: 2,
+      // A message is filed at its sender's clearance: an analyst's at SECRET, a commander's at TS.
+      classification: ROLE_CLEARANCE[role],
     };
     this.world.traffic.unshift(message);
     const sent = await this.noteGeo(
@@ -1076,7 +1077,7 @@ export class OdinService {
       actor: ROLE_ACTOR[role],
       subject: message.id,
       summary: sent.summary,
-      classification: 2,
+      classification: ROLE_CLEARANCE[role],
       geo: sent.geo,
     });
     await this.flush();
