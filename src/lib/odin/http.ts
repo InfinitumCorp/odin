@@ -170,6 +170,9 @@ export async function handleOdinRequest(
       const page = ledgerPage(url.searchParams);
       const entries = picture.ledger.filter((entry) => entry.seq > page.after);
       const slice = page.limit === null ? entries : entries.slice(0, page.limit);
+      // `next` is set only when an entry follows this page, so a page that ends exactly at the
+      // ledger's end reads as the last page (null), not as a page followed by an empty one.
+      const more = page.limit !== null && entries.length > page.limit;
       return json({
         ok: picture.ledgerOk,
         head: picture.ledgerHead,
@@ -177,7 +180,7 @@ export async function handleOdinRequest(
         root: await odin.root(),
         entries: slice,
         // Present only when the caller asked for a page. The last seq on this page, to ask for the next one.
-        ...(page.limit === null ? {} : { next: slice.length === page.limit ? slice[slice.length - 1]!.seq : null }),
+        ...(page.limit === null ? {} : { next: more ? slice[slice.length - 1]!.seq : null }),
       });
     }
     if (request.method !== "POST") return methodOrNotFound(path, "POST");

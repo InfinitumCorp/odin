@@ -326,6 +326,19 @@ describe("ODIN° ledger paging", () => {
     assert.ok(page2.entries.every((e) => e.seq > page1.next!));
   });
 
+  it("gives null for next when the page ends exactly at the end of the ledger", async () => {
+    const token = await mint({ sub: COMMANDER_SUB });
+    const full = await call("ledger?role=commander", { token });
+    const total = ((await full.json()) as { entries: unknown[] }).entries.length;
+    const exact = await call(`ledger?role=commander&limit=${total}`, { token });
+    const exactBody = (await exact.json()) as { entries: unknown[]; next: unknown };
+    assert.equal(exactBody.entries.length, total);
+    assert.equal(exactBody.next, null, "a full last page is the last page");
+    const short = await call(`ledger?role=commander&limit=${total - 1}`, { token });
+    const shortBody = (await short.json()) as { entries: Array<{ seq: number }>; next: number | null };
+    assert.equal(shortBody.next, shortBody.entries[shortBody.entries.length - 1]!.seq);
+  });
+
   it("gives null for next on the last page, and refuses a bad page request with 400", async () => {
     const token = await mint({ sub: COMMANDER_SUB });
     const huge = await call("ledger?role=commander&limit=500&after=999999", { token });
