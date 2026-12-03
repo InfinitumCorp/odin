@@ -226,6 +226,14 @@ Not in the gate: `src/lib/odin/api.ts` and `src/routes/**`, the TanStack console
 - Not wired: `createOdin` still uses `MemoryStore`. Wiring needs a Durable Object binding and migration in `wrangler.toml`, and a decision on the exercise world (below).
 - Gate: 112 tests pass.
 
+### 38. A failed ledger write rolls the picture back
+- Before: each change (a message, a note, a decision, a task, a catch-up step) changed the picture first and wrote its audit entry after. If the ledger refused the write, the picture stayed changed and its audit entry was dropped, with no sign of it. The 500 reached the caller, but the picture still showed the change.
+- Now: `OdinService` runs each change through `atomically()`. On a failed write the picture, the simulation clock and the queued entries go back to their state before the change. The public methods (`catchUp`, `ask`, `draft`, `decide`, `advanceTask`, `sendTraffic`, `observe`) keep their signatures; their bodies moved to `*Now` methods.
+- Caveat, kept in the code comment: entries the ledger accepted before a failure stay on it. Every change queues one entry today, so a failed change leaves none.
+- `createOdin` takes an optional `store` (test seam; defaults to memory).
+- Tests: `src/lib/odin/service-rollback.test.ts` (2): a message and a field note the ledger refused leave the picture byte-identical, the chain verifies, and the service carries on after the failure.
+- Gate: 114 tests pass.
+
 ### Open: what a durable ledger needs before it can ship
 - The ledger is still memory only. Signing keys are generated per isolate (`createOdin`), and the exercise world is rebuilt on start. A persisted ledger alone would fail verification after a restart, because its signers would no longer be authorized, and the picture would not match its history.
 - Needs a decision from William: where the signer keys live (a Worker secret, or Durable Object storage), and whether the exercise world is persisted with the ledger or a restart is still a new exercise.

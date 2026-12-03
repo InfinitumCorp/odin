@@ -1,6 +1,6 @@
 import { GEO_OFF, type GeoRouter } from "../geo/router.ts";
 import { Ledger, type RecordType } from "./firmament/ledger.ts";
-import { MemoryStore } from "./firmament/store.ts";
+import { MemoryStore, type LedgerStore } from "./firmament/store.ts";
 import { generateSigner, signerFromSeed, type Signer } from "./firmament/keys.ts";
 import { composeScore, type RehearsalScore } from "./score.ts";
 import {
@@ -382,7 +382,7 @@ export interface OdinSigners {
 }
 
 export class OdinService {
-  private readonly world = seedWorld();
+  private world = seedWorld();
   private readonly pending: Pending[] = [];
   private lastReal: number;
   private readonly ledger: Ledger;
@@ -437,6 +437,25 @@ export class OdinService {
       classification: 1,
     });
     await this.flush();
+  }
+
+  /**
+   * Runs one change. If the ledger refuses a write part-way, the picture goes back to how it was
+   * before the change, and anything queued for the ledger is dropped. Without this, a failed
+   * flush left the picture changed with its audit entry missing. Entries the ledger accepted
+   * before the failure stay on it, and the chain still verifies. Each change queues one entry,
+   * so in practice a failed change leaves none.
+   */
+  private async atomically<T>(change: () => Promise<T>): Promise<T> {
+    const snapshot = { world: structuredClone(this.world), lastReal: this.lastReal };
+    try {
+      return await change();
+    } catch (error) {
+      this.world = snapshot.world;
+      this.lastReal = snapshot.lastReal;
+      this.pending.length = 0;
+      throw error;
+    }
   }
 
   private queue(entry: Pending) {
@@ -558,6 +577,10 @@ export class OdinService {
   }
 
   async catchUp() {
+    return this.atomically(() => this.catchUpNow());
+  }
+
+  private async catchUpNow() {
     const now = this.now().getTime();
     const simSeconds = Math.min(80, ((now - this.lastReal) / 1000) * SIM_RATE);
     if (simSeconds > 0.05) {
@@ -718,6 +741,10 @@ export class OdinService {
   }
 
   async ask(role: Role, question: string, by?: string) {
+    return this.atomically(() => this.askNow(role, question, by));
+  }
+
+  private async askNow(role: Role, question: string, by?: string) {
     await this.catchUp();
     const q = question.toLowerCase();
     const ceiling = ROLE_CLEARANCE[role];
@@ -833,6 +860,10 @@ export class OdinService {
   }
 
   async draft(role: Role, by?: string) {
+    return this.atomically(() => this.draftNow(role, by));
+  }
+
+  private async draftNow(role: Role, by?: string) {
     await this.catchUp();
     if (ROLE_CLEARANCE[role] < 2) {
       return {
@@ -870,6 +901,10 @@ export class OdinService {
   }
 
   async decide(role: Role, courseId: string, decision: "approve" | "reject", note?: string, by?: string) {
+    return this.atomically(() => this.decideNow(role, courseId, decision, note, by));
+  }
+
+  private async decideNow(role: Role, courseId: string, decision: "approve" | "reject", note?: string, by?: string) {
     await this.catchUp();
     if (role !== "commander") {
       return {
@@ -929,6 +964,10 @@ export class OdinService {
   }
 
   async advanceTask(role: Role, taskId: string, status: "in-progress" | "done", by?: string) {
+    return this.atomically(() => this.advanceTaskNow(role, taskId, status, by));
+  }
+
+  private async advanceTaskNow(role: Role, taskId: string, status: "in-progress" | "done", by?: string) {
     await this.catchUp();
     if (ROLE_CLEARANCE[role] < 2) {
       return { ok: false as const, error: "An observer can read the picture. An analyst or the commander updates a task." };
@@ -1074,6 +1113,10 @@ export class OdinService {
   }
 
   async sendTraffic(role: Role, to: string, body: string, by?: string) {
+    return this.atomically(() => this.sendTrafficNow(role, to, body, by));
+  }
+
+  private async sendTrafficNow(role: Role, to: string, body: string, by?: string) {
     await this.catchUp();
     if (ROLE_CLEARANCE[role] < 2) {
       return { ok: false as const, error: "An observer cannot send on FABRIC™. An analyst or the commander can." };
@@ -1109,6 +1152,10 @@ export class OdinService {
   }
 
   async observe(role: Role, note: string, by?: string) {
+    return this.atomically(() => this.observeNow(role, note, by));
+  }
+
+  private async observeNow(role: Role, note: string, by?: string) {
     await this.catchUp();
     const item: Observation = {
       id: this.nextId("obs"),
@@ -1151,7 +1198,13 @@ export class OdinService {
   }
 }
 
-export async function createOdin(options?: { now?: () => Date; geo?: GeoRouter; signerSeed?: Uint8Array }) {
+export async function createOdin(options?: {
+  now?: () => Date;
+  geo?: GeoRouter;
+  signerSeed?: Uint8Array;
+  /** Test seam: the ledger store. Defaults to process-local memory. */
+  store?: LedgerStore;
+}) {
   const now = options?.now ?? (() => new Date());
   const geo = options?.geo ?? GEO_OFF;
   const seed = options?.signerSeed;
@@ -1162,7 +1215,7 @@ export async function createOdin(options?: { now?: () => Date; geo?: GeoRouter; 
     analyst: make("analyst"),
     commander: make("commander"),
   };
-  const ledger = new Ledger(new MemoryStore(), {
+  const ledger = new Ledger(options?.store ?? new MemoryStore(), {
     authorizedSigners: Object.values(signers).map((signer) => signer.publicKey),
     clock: now,
   });
