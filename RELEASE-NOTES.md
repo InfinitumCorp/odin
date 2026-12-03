@@ -5,7 +5,7 @@ Branch `feat/odin-mil-backend-12h`. Backend only. A simulation: no weapons-relea
 ## Unreleased (12-hour ship pass, 3 Dec 2026)
 
 ### Added
-- `.github/workflows/ci.yml`: a CI gate on every push and pull request. Fresh `npm ci`, then `npm run check` (lint, strict typecheck, build, Worker packaging, 162 tests). No schedule; superseded runs are cancelled; runs on `ubuntu-latest` unless the repo variable `CI_RUNNER` is set.
+- `.github/workflows/ci.yml`: a CI gate on every push and pull request. Fresh `npm ci`, then `npm run check` (lint, strict typecheck, build, Worker packaging, 165 tests). No schedule; superseded runs are cancelled; runs on `ubuntu-latest` unless the repo variable `CI_RUNNER` is set.
 - `RELEASE-NOTES.md` and a "Ship checklist" in `docs/PROGRESS.md`.
 
 ### Already on this branch (see docs/PROGRESS.md for each item)

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
-import { clientAddress, consumeRate, RateStore, type RateLimitBinding, type RateRule } from "./ratelimit.ts";
+import { clientAddress, consumeRate, RateStore, RULES, type RateLimitBinding, type RateRule } from "./ratelimit.ts";
 
 const RULE: RateRule = { name: "test", max: 3, windowMs: 60_000, binding: "ODIN_RATE_READ" };
 
@@ -80,4 +81,21 @@ describe("ODIN° rate limits: client address", () => {
     assert.equal(clientAddress(withAddress), "203.0.113.9");
     assert.equal(clientAddress(new Request("https://odin.test/")), "unknown");
   });
+});
+
+describe("ODIN° rate limits: wrangler.toml declares every rule", () => {
+  // The bindings decide the count across isolates. A rule with no [[ratelimits]] entry silently
+  // falls back to per-isolate counting, so the config and the rules must not drift apart.
+  const toml = readFileSync(new URL("../../../wrangler.toml", import.meta.url), "utf8").replace(/\r/g, "");
+  for (const rule of Object.values(RULES)) {
+    it(`declares ${rule.binding} at ${rule.max} a minute`, () => {
+      const pattern = new RegExp(
+        String.raw`\[\[ratelimits\]\]\nname = "${rule.binding}"\nnamespace_id = "\d+"\nsimple = \{ limit = (\d+), period = (\d+) \}`,
+      );
+      const entry = toml.match(pattern);
+      assert.ok(entry, `${rule.binding} has no [[ratelimits]] entry in wrangler.toml`);
+      assert.equal(Number(entry[1]), rule.max);
+      assert.equal(Number(entry[2]), rule.windowMs / 1000);
+    });
+  }
 });
