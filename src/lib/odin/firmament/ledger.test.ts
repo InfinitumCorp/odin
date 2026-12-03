@@ -138,3 +138,29 @@ describe("Firmament ledger", () => {
     assert.equal(verdict.reason, "entry contents altered");
   });
 });
+
+describe("Firmament ledger under concurrent writes", () => {
+  /** A store whose reads and writes yield, the way a Worker isolate interleaves requests. */
+  class YieldingStore implements LedgerStore {
+    private readonly rows: Entry[] = [];
+    async last() {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      return this.rows[this.rows.length - 1];
+    }
+    async append(entry: Entry) {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      this.rows.push(entry);
+    }
+    async all() {
+      return this.rows.slice();
+    }
+  }
+
+  it("keeps one unbroken chain when many writes arrive at once", async () => {
+    const owner = generateSigner();
+    const ledger = new Ledger(new YieldingStore(), { authorizedSigners: [owner.publicKey] });
+    await Promise.all(Array.from({ length: 25 }, () => ledger.append(RECORD, owner)));
+    assert.equal((await ledger.entries()).length, 25);
+    assert.deepEqual(await ledger.verify(), { ok: true, length: 25 });
+  });
+});

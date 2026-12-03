@@ -52,6 +52,8 @@ export class Ledger {
   private readonly authorized: Set<string>;
   private readonly store: LedgerStore;
   private readonly clock: () => Date;
+  /** Appends run one at a time. Each reads the head, so two overlapping writes would fork the chain. */
+  private writing: Promise<unknown> = Promise.resolve();
 
   /**
    * Fails closed: a ledger with no authorized signer accepts no writes and verifies as broken.
@@ -70,23 +72,28 @@ export class Ledger {
     this.authorized.add(publicKey);
   }
 
-  async append(input: RecordInput, signer: Signer): Promise<Entry> {
+  append(input: RecordInput, signer: Signer): Promise<Entry> {
     if (!this.authorized.has(signer.publicKey)) {
-      throw new Error("Firmament: signer is not authorized to write to this ledger");
+      return Promise.reject(new Error("Firmament: signer is not authorized to write to this ledger"));
     }
-    const head = await this.store.last();
-    const unsigned = {
-      ...input,
-      seq: head ? head.seq + 1 : 0,
-      prevHash: head ? head.hash : GENESIS,
-      timestamp: this.clock().toISOString(),
-      signer: signer.publicKey,
-    };
-    const body = entryBody(unsigned);
-    const hash = sha256Hex(body);
-    const entry: Entry = { ...unsigned, hash, signature: signer.sign(hash) };
-    await this.store.append(entry);
-    return entry;
+    const write = this.writing.then(async () => {
+      const head = await this.store.last();
+      const unsigned = {
+        ...input,
+        seq: head ? head.seq + 1 : 0,
+        prevHash: head ? head.hash : GENESIS,
+        timestamp: this.clock().toISOString(),
+        signer: signer.publicKey,
+      };
+      const body = entryBody(unsigned);
+      const hash = sha256Hex(body);
+      const entry: Entry = { ...unsigned, hash, signature: signer.sign(hash) };
+      await this.store.append(entry);
+      return entry;
+    });
+    // A failed write must not block the writes queued behind it.
+    this.writing = write.catch(() => undefined);
+    return write;
   }
 
   async entries(): Promise<Entry[]> {
