@@ -149,6 +149,11 @@ Not in the gate: `src/lib/odin/api.ts` and `src/routes/**`, the TanStack console
 - README "Sign-in" section now records: Architect is analyst at most with a `runId`, the no-store headers, and that commander notes and commander messages are TS.
 - Docs only. Gate unchanged at 84 tests.
 
+### 24. The E(O)N™ feed body is size-capped
+- Before: the feed body was read with `response.json()` with no size limit. A large body was buffered whole in the Worker.
+- Now: the body is read as a stream and refused past 512 KiB (`EON_MAX_BYTES`), with a declared `content-length` over the limit refused before reading. The picture says the feed is bad and carries no fixes.
+- Tests: `src/lib/odin/eon.test.ts` (an oversized feed is refused; a normal feed still reads). Gate: 86 tests pass.
+
 ### Open: what a durable ledger needs before it can ship
 - The ledger is still memory only. Signing keys are generated per isolate (`createOdin`), and the exercise world is rebuilt on start. A persisted ledger alone would fail verification after a restart, because its signers would no longer be authorized, and the picture would not match its history.
 - Needs a decision from William: where the signer keys live (a Worker secret, or Durable Object storage), and whether the exercise world is persisted with the ledger or a restart is still a new exercise.

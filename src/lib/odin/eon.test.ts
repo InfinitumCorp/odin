@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { EonSource, mergeEon, parseEonFeed, withEon } from "./eon.ts";
+import { EON_MAX_BYTES, EonSource, mergeEon, parseEonFeed, withEon } from "./eon.ts";
 import { createOdin } from "./service.ts";
 import { projectFeeds } from "./feeds.ts";
 import { isRedacted } from "./types.ts";
@@ -197,5 +197,23 @@ describe("E(O)N™ feed rows", () => {
     assert.equal(parsed.tracks.length, 1);
     assert.equal(parsed.tracks[0].source, "E(O)N™");
     assert.equal(parsed.tracks[0].classification, "CUI");
+  });
+});
+
+describe("E(O)N™ feed size", () => {
+  it("refuses a feed larger than the limit, without buffering all of it", async () => {
+    const padding = "x".repeat(EON_MAX_BYTES + 1024);
+    const huge = new Response(`{"tick":1,"tracks":[],"pad":"${padding}"}`, { headers: { "content-type": "application/json" } });
+    const source = new EonSource({ env: TOKEN, fetch: async () => huge });
+    const pull = await source.get();
+    assert.equal(pull.status.state, "bad-feed");
+    assert.equal(pull.tracks.length, 0);
+    assert.match(pull.status.line, /larger than the exercise limit/);
+  });
+
+  it("still reads a normal feed", async () => {
+    const source = new EonSource({ env: TOKEN, fetch: async () => Response.json(FEED) });
+    const pull = await source.get();
+    assert.equal(pull.status.state, "connected");
   });
 });

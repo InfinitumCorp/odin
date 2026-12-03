@@ -15,6 +15,8 @@ import type { Picture, TrackView } from "./types.ts";
 export const EON_FEED_URL = "https://eon.infinitumcorp.workers.dev/api/eon/feed/odin";
 export const EON_TIMEOUT_MS = 4000;
 export const EON_TTL_MS = 10_000;
+/** A feed of 200 fixes is a few tens of kilobytes. Anything past this is refused, not buffered. */
+export const EON_MAX_BYTES = 512 * 1024;
 
 export interface EonEnv {
   /** Central CID-authenticated repository service. */
@@ -105,6 +107,33 @@ export function parseEonFeed(body: unknown): { tick: number | null; generatedAt:
     frame,
     tracks,
   };
+}
+
+/** Reads a response body up to `limit` bytes. Returns null past the limit, and stops reading there. */
+export async function readCapped(response: Response, limit: number): Promise<string | null> {
+  const declared = Number(response.headers.get("content-length") ?? "0");
+  if (Number.isFinite(declared) && declared > limit) return null;
+  if (!response.body) return "";
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > limit) {
+      await reader.cancel();
+      return null;
+    }
+    chunks.push(value);
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return new TextDecoder().decode(bytes);
 }
 
 export function eonEnvFromProcess(): EonEnv {
@@ -218,9 +247,13 @@ export class EonSource {
             : `The E(O)N™ feed answered ${response.status}.`;
         return { status: this.status("down", line), tracks: [] };
       }
+      const raw = await readCapped(response, EON_MAX_BYTES);
+      if (raw === null) {
+        return { status: this.status("bad-feed", "The E(O)N™ feed was larger than the exercise limit."), tracks: [] };
+      }
       let body: unknown;
       try {
-        body = await response.json();
+        body = JSON.parse(raw);
       } catch {
         return { status: this.status("bad-feed", "The E(O)N™ feed did not send JSON."), tracks: [] };
       }
