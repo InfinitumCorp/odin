@@ -368,6 +368,12 @@ Not in the gate: `src/lib/odin/api.ts` and `src/routes/**`, the TanStack console
 - `npm audit`: 0 vulnerabilities. Gate: 165 tests pass.
 - Reversible: `git revert` on this branch. Remove the override when `wrangler` moves to a release that pulls a patched `miniflare`.
 
+### 60. A failure that escapes a route is a fixed 500
+- Before: the Worker fetch had no top-level guard. An error thrown outside a handler reached the runtime's default error page.
+- Now: `src/worker.ts` wraps every route. An escaped error returns `{ ok: false, error: "The exercise backend failed." }` as 500 with `no-store`, `nosniff` and `no-referrer`. The error name goes to the Worker log only.
+- Test: `src/worker.test.ts` (a throwing `env` read returns the fixed body and the secret text never appears). A throwing rate-limit binding is still a fail-closed 429, as before.
+- Gate: 166 tests pass. Not deployed.
+
 ## Ship checklist (12-hour pass, 3 Dec 2026)
 
 Verified in this worktree and on a fresh clone of `feat/odin-mil-backend-12h`:
@@ -381,7 +387,7 @@ Verified in this worktree and on a fresh clone of `feat/odin-mil-backend-12h`:
 - [x] Auth on every route: Cumulus ID on every ODIN° route but health, Architect on the product token, the Labyrinth relay on a Cumulus ID bearer.
 - [x] Rate limits on every route (address) and on every signed route (subject).
 - [x] Input validation: zod on every write, 16 KiB body cap, 2 MiB relay cap, 512 KiB E(O)N™ feed cap.
-- [x] Safe errors: unexpected failures return a fixed line; details stay in the Worker log.
+- [x] Safe errors: unexpected failures return a fixed line; details stay in the Worker log. Item 60 adds a top-level guard so an error outside a handler is also a fixed 500.
 
 Known, not fixed in this pass (each one is in the queue for William):
 - [ ] The ledger and exercise world are in memory. The Durable Object store is built and tested but not bound. Needs his decision (binding, migration, whether the world persists).
