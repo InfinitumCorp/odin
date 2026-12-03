@@ -64,3 +64,11 @@ Not in the gate: `src/lib/odin/api.ts` and `src/routes/**`, the TanStack console
 - Now: `src/lib/odin/body.ts` reads at most 16 KiB (checked on Content-Length and on the bytes read) and answers 413. Malformed JSON still gives an empty body, which the schema refuses with 400.
 - Tests: an oversized ODIN `ask` and an oversized Architect `file_note` both get 413.
 
+### 7. A malformed token is a 401, not a 503
+- Bug: a bearer token that was not base64 or not JSON (for example `a.b.c`) threw a raw `atob` or `JSON.parse` error. `signIn` read anything that was not a `CumulusIdError` as "Cumulus ID could not be reached", so the caller got 503 and retried.
+- Fix: base64 and JSON decoding failures become `CumulusIdError`, so they are a 401 "sign in again". A 503 now means only that the issuer's keys could not be fetched.
+- Test: `src/lib/odin/http.test.ts` (three malformed tokens, each 401).
+
+### Not changed, flagged for William
+- `.github/workflows/auto-deploy.yml` (on `main`) deploys the Worker to Cloudflare production every 30 minutes once a `CLOUDFLARE_API_TOKEN` secret exists. The secret is not set, so every run is a no-op. This branch does not touch it. Adding the secret would start production deploys from `main`.
+

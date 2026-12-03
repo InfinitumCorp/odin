@@ -61,14 +61,26 @@ const jwksCache = new Map<string, JwksCache>();
 export class CumulusIdError extends Error {}
 
 function base64urlBytes(input: string): Uint8Array<ArrayBuffer> {
-  if (!/^[A-Za-z0-9_-]+$/.test(input)) throw new CumulusIdError("malformed token");
+  if (!/^[A-Za-z0-9_-]+$/.test(input) || input.length % 4 === 1) throw new CumulusIdError("malformed token");
   const padded = input.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - (input.length % 4)) % 4);
-  const binary = atob(padded);
+  let binary: string;
+  try {
+    binary = atob(padded);
+  } catch {
+    // A token that is not base64 is the caller's fault: answer 401, never 503.
+    throw new CumulusIdError("malformed token");
+  }
   return Uint8Array.from(binary, (char) => char.charCodeAt(0));
 }
 
 function decodeJson(part: string): Record<string, unknown> {
-  const value: unknown = JSON.parse(new TextDecoder().decode(base64urlBytes(part)));
+  let value: unknown;
+  try {
+    value = JSON.parse(new TextDecoder().decode(base64urlBytes(part)));
+  } catch (error) {
+    if (error instanceof CumulusIdError) throw error;
+    throw new CumulusIdError("malformed token");
+  }
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new CumulusIdError("malformed token");
   return value as Record<string, unknown>;
 }

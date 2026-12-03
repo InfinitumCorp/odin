@@ -170,4 +170,10 @@ describe("ODIN° HTTP API sign-in", () => {
     });
     assert.equal(res.status, 413);
   });
+
+  it("answers a token that is not base64 or not JSON with 401, not 503", async () => {
+    assert.equal((await call("picture?role=observer", { token: "a.b.c" })).status, 401);
+    assert.equal((await call("picture?role=observer", { token: "abcde.fghij.klmno" })).status, 401);
+    assert.equal((await call("picture?role=observer", { token: `${b64url("not json")}.x.y` })).status, 401);
+  });
 });
