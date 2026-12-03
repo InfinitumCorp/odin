@@ -70,14 +70,46 @@ function fromKeyObjects(privateKey: KeyObject, publicKey: KeyObject) {
   };
 }
 
-export function verifySignature(publicKey: string, message: string, signature: string): boolean {
+/** Public key objects by their encoded key. Building one from JWK is the slow part of a check. */
+const keyCache = new Map<string, KeyObject | null>();
+/** Verified (key, message, signature) triples. The result is a pure function of those three strings. */
+const verifiedCache = new Set<string>();
+const KEY_CACHE_MAX = 256;
+const VERIFIED_CACHE_MAX = 8192;
+
+function publicKeyObject(publicKey: string): KeyObject | null {
+  const cached = keyCache.get(publicKey);
+  if (cached !== undefined) return cached;
+  let key: KeyObject | null;
   try {
-    const key = createPublicKey({
-      key: { kty: "OKP", crv: "Ed25519", x: publicKey },
-      format: "jwk",
-    });
-    return verify(null, Buffer.from(message), key, Buffer.from(signature, "base64url"));
+    key = createPublicKey({ key: { kty: "OKP", crv: "Ed25519", x: publicKey }, format: "jwk" });
   } catch {
-    return false;
+    key = null;
   }
+  if (keyCache.size >= KEY_CACHE_MAX) keyCache.clear();
+  keyCache.set(publicKey, key);
+  return key;
+}
+
+/**
+ * Ed25519 check of one signature. Caching is sound: a verdict depends only on the public key,
+ * the signed message and the signature, so a changed byte in any of them is a cache miss and a
+ * full check. Only "valid" verdicts are remembered; a refusal is always re-checked.
+ */
+export function verifySignature(publicKey: string, message: string, signature: string): boolean {
+  const memoKey = `${publicKey}\u0000${message}\u0000${signature}`;
+  if (verifiedCache.has(memoKey)) return true;
+  const key = publicKeyObject(publicKey);
+  if (!key) return false;
+  let ok = false;
+  try {
+    ok = verify(null, Buffer.from(message), key, Buffer.from(signature, "base64url"));
+  } catch {
+    ok = false;
+  }
+  if (ok) {
+    if (verifiedCache.size >= VERIFIED_CACHE_MAX) verifiedCache.clear();
+    verifiedCache.add(memoKey);
+  }
+  return ok;
 }

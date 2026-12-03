@@ -311,3 +311,10 @@ Not in the gate: `src/lib/odin/api.ts` and `src/routes/**`, the TanStack console
 - Now: `src/handoff-contract.test.ts` reads the README route table, checks that every documented route answers (not 404 or 405), and checks that all three handoff files name every route. It is in `npm test`.
 - Handoff files updated to list the session route and the Architect routes.
 - Gate: 143 tests pass (138 plus 5).
+
+### 51. Signature checks reuse their public key and their verified verdicts
+- Before: `verifySignature` rebuilt the Ed25519 public key from JWK on every call, and every picture re-checked every entry. Measured here: about 300 ms per picture at 507 entries.
+- Now: the key object is cached per public key (`keys.ts`, up to 256 keys). A verdict of "valid" is cached by the full triple (public key, signed message, signature). Any changed byte is a cache miss and gets a full check. A refusal is never cached.
+- Not a trust change: the chain, the hash of every entry, the field check and the authorized-signer check still run on every verify. Only the pure Ed25519 arithmetic is memoized. This is a third option to the one in "Open: every request re-verifies the whole ledger" (above), and it does not trust a verified prefix.
+- Measured after: about 26 ms per picture at 507 entries (about 12x faster).
+- Tests: `src/lib/odin/firmament/keys.test.ts` (a changed message, a changed signature byte, the wrong key after a right verdict, and a malformed key, each re-checked). Gate: 146 tests pass.

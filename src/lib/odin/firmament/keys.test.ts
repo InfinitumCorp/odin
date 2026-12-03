@@ -60,3 +60,30 @@ describe("ODIN° seeded signers", () => {
     assert.equal(verifySignature(commander.publicKey, message, signature), false);
   });
 });
+
+describe("ODIN° signature checks with the verified cache", () => {
+  it("accepts a good signature again after the first check, and refuses any changed byte", () => {
+    const signer = signerFromSeed(Buffer.alloc(32, 3), "system");
+    const message = "entry-hash-abc";
+    const signature = signer.sign(message);
+    assert.equal(verifySignature(signer.publicKey, message, signature), true);
+    assert.equal(verifySignature(signer.publicKey, message, signature), true, "cached verdict");
+    assert.equal(verifySignature(signer.publicKey, message + "x", signature), false, "changed message");
+    const flipped = Buffer.from(signature, "base64url");
+    flipped[0] = flipped[0]! ^ 0x01;
+    assert.equal(verifySignature(signer.publicKey, message, flipped.toString("base64url")), false, "changed signature");
+  });
+
+  it("does not accept a signature under another key, even after the right key verified it", () => {
+    const a = signerFromSeed(Buffer.alloc(32, 3), "system");
+    const b = signerFromSeed(Buffer.alloc(32, 4), "system");
+    const signature = a.sign("m");
+    assert.equal(verifySignature(a.publicKey, "m", signature), true);
+    assert.equal(verifySignature(b.publicKey, "m", signature), false);
+  });
+
+  it("refuses a key that is not a valid Ed25519 public key, every time", () => {
+    assert.equal(verifySignature("not-a-key", "m", "AAAA"), false);
+    assert.equal(verifySignature("not-a-key", "m", "AAAA"), false);
+  });
+});
