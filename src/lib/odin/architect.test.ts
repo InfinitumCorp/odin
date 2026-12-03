@@ -54,7 +54,7 @@ describe("Architect action contract", () => {
     const ok = await call("read_picture", {
       method: "POST",
       token: TOKEN,
-      body: JSON.stringify({ payload: { role: "observer" } }),
+      body: JSON.stringify({ runId: "run-test-1", payload: { role: "observer" } }),
     }, env);
     assert.equal(ok.status, 200);
     const body = (await ok.json()) as { ok: boolean; result: { role: string } };
@@ -62,16 +62,54 @@ describe("Architect action contract", () => {
     const bad = await call("read_picture", {
       method: "POST",
       token: TOKEN,
-      body: JSON.stringify({ payload: { role: "admiral" } }),
+      body: JSON.stringify({ runId: "run-test-1", payload: { role: "admiral" } }),
     }, env);
     assert.equal(bad.status, 400);
+  });
+
+  it("never runs Architect at commander clearance, and says why", async () => {
+    const env = { ARCHITECT_PRODUCT_TOKEN: TOKEN };
+    for (const action of ["read_picture", "ask_picture", "list_courses", "file_note", "draft_courses"]) {
+      const res = await call(action, {
+        method: "POST",
+        token: TOKEN,
+        body: JSON.stringify({ runId: "run-cmdr-1", payload: { role: "commander", question: "status?", note: "x" } }),
+      }, env);
+      assert.equal(res.status, 403, action);
+      const body = (await res.json()) as { ok: boolean; error: string };
+      assert.equal(body.ok, false);
+      assert.match(body.error, /analyst clearance at most/);
+    }
+  });
+
+  it("requires a runId and echoes a valid one back", async () => {
+    const env = { ARCHITECT_PRODUCT_TOKEN: TOKEN };
+    const missing = await call("read_picture", {
+      method: "POST",
+      token: TOKEN,
+      body: JSON.stringify({ payload: { role: "observer" } }),
+    }, env);
+    assert.equal(missing.status, 400);
+    const hostile = await call("read_picture", {
+      method: "POST",
+      token: TOKEN,
+      body: JSON.stringify({ runId: "run <script>", payload: { role: "observer" } }),
+    }, env);
+    assert.equal(hostile.status, 400);
+    const ok = await call("read_picture", {
+      method: "POST",
+      token: TOKEN,
+      body: JSON.stringify({ runId: "run.2026-12-03:01_a", payload: { role: "observer" } }),
+    }, env);
+    assert.equal(ok.status, 200);
+    assert.equal(((await ok.json()) as { runId: string }).runId, "run.2026-12-03:01_a");
   });
 
   it("refuses an action it does not know", async () => {
     const res = await call("approve_course", {
       method: "POST",
       token: TOKEN,
-      body: JSON.stringify({ payload: { role: "commander" } }),
+      body: JSON.stringify({ runId: "run-test-1", payload: { role: "commander" } }),
     }, { ARCHITECT_PRODUCT_TOKEN: TOKEN });
     assert.equal(res.status, 404);
   });
@@ -79,7 +117,7 @@ describe("Architect action contract", () => {
   it("refuses an oversized action body with 413 and does not run the action", async () => {
     const res = await call(
       "file_note",
-      { method: "POST", token: TOKEN, body: JSON.stringify({ payload: { role: "analyst", note: "x".repeat(20 * 1024) } }) },
+      { method: "POST", token: TOKEN, body: JSON.stringify({ runId: "run-test-1", payload: { role: "analyst", note: "x".repeat(20 * 1024) } }) },
       { ARCHITECT_PRODUCT_TOKEN: TOKEN },
     );
     assert.equal(res.status, 413);
@@ -89,7 +127,7 @@ describe("Architect action contract", () => {
     const note = "Architect attribution check, 3 Dec.";
     const res = await call(
       "file_note",
-      { method: "POST", token: TOKEN, body: JSON.stringify({ payload: { role: "observer", note } }) },
+      { method: "POST", token: TOKEN, body: JSON.stringify({ runId: "run-test-1", payload: { role: "observer", note } }) },
       { ARCHITECT_PRODUCT_TOKEN: TOKEN },
     );
     assert.equal(res.status, 200);

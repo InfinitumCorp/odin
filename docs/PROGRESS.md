@@ -104,6 +104,12 @@ Not in the gate: `src/lib/odin/api.ts` and `src/routes/**`, the TanStack console
 - Test: two ledgers over one yielding store, 20 concurrent writes, every `seq` unique, chain verifies at length 20.
 - This is the precondition for a durable store. It does not make the ledger durable yet (see "Open" below).
 
+### 15. Architect runs at analyst clearance at most, and every run has a runId
+- Before: the Architect product token could name `commander` in the payload and read the commander picture, ask it, list its courses, or draft courses as commander. The contract's `runId` was ignored.
+- Now: `commander` is refused with 403 on every Architect action. Observer and analyst only. `runId` is required (1 to 128 letters, digits, `.`, `:`, `-`, `_`), echoed in every response, and a bad value is 400.
+- Tests: `src/lib/odin/architect.test.ts` (commander refused on all five actions; runId required, hostile value refused, valid value echoed).
+- Gate: 74 tests pass.
+
 ### Open: what a durable ledger needs before it can ship
 - The ledger is still memory only. Signing keys are generated per isolate (`createOdin`), and the exercise world is rebuilt on start. A persisted ledger alone would fail verification after a restart, because its signers would no longer be authorized, and the picture would not match its history.
 - Needs a decision from William: where the signer keys live (a Worker secret, or Durable Object storage), and whether the exercise world is persisted with the ledger or a restart is still a new exercise.
