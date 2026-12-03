@@ -300,3 +300,8 @@ Not in the gate: `src/lib/odin/api.ts` and `src/routes/**`, the TanStack console
 - New `src/lib/odin/console-auth.ts` (pure, in the gate) with `src/lib/odin/console-auth.test.ts` (5 tests: no token, unconfigured, granted commander, observer capped, role is a request not a grant).
 - Not verified: `api.ts` imports `getRequest` from `@tanstack/react-start/server`, which is not installed here. The exact TanStack export needs checking when the console is built.
 - Gate: 134 tests pass.
+
+### 49. The Labyrinth relay has tests for every refusal
+- Before: `src/labyrinth/proxy.ts` had tests for the happy path, the central 401 and a non-JSON body, but none for its other fail-closed branches.
+- Now: tests (`src/labyrinth/labyrinth.test.ts`) check that each refusal answers before anything is forwarded: no endpoint (503), a plain-http endpoint (503), GET (405), a non-bearer or spaced bearer (401), a wrong content type or missing `x-labyrinth` (403). A body over 2 MiB is 413 and is never forwarded. An unreachable central service is 502 with `no-store`. A central 403 passes through unchanged. The Worker's `/api/labyrinth` answers GET with 405.
+- No behaviour change. Gate: 138 tests pass.
