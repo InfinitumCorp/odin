@@ -328,3 +328,24 @@ Not in the gate: `src/lib/odin/api.ts` and `src/routes/**`, the TanStack console
 - Before: the sign-in check did not look at the token type. An access token from the same issuer, with this client in `aud`, was accepted as a session.
 - Now: a payload `typ` other than `ID` is refused (401, "not an ID token"). A payload with no `typ` is still accepted, as before.
 - Test: `src/lib/odin/http.test.ts` (an access token is 401, an ID token is 200). README sign-in section states it. Gate: 148 tests pass.
+
+## Ship checklist (12-hour pass, 3 Dec 2026)
+
+Done and verified in this worktree:
+- [x] Fresh install (`npm ci`) and `npm run check` (lint, strict typecheck, build, 148 tests) pass locally.
+- [x] Secret scan in `scripts/lint.mjs` (no committed env files, key literals, analytics, ad or Cognito code).
+- [x] CI workflow added: `.github/workflows/ci.yml` (no schedule; `CI_RUNNER` override).
+- [x] RELEASE-NOTES.md written.
+
+Not verified from this sandbox:
+- [ ] CI run on the branch. Needs a push; GitHub was unreachable from the build sandbox.
+- [ ] `npm audit`. The registry was unreachable from the build sandbox.
+- [ ] Cloudflare release packaging (`npx wrangler deploy --dry-run`). Not run; no deploy without William's OK.
+
+Needs William (also queued in `_WILLIAM-6H-QUEUE.md`):
+- [ ] Decide the ledger store: Durable Object binding (needs a wrangler migration) or keep memory. Decide whether the exercise world persists.
+- [ ] Set Worker secret `ODIN_LEDGER_SEED` (32+ random bytes, base64). Without it, signers change on every isolate restart.
+- [ ] Set Worker variables `CUMULUS_ID_CLIENT_ID`, `ODIN_ANALYST_SUBS`, `ODIN_COMMANDER_SUBS`.
+- [ ] Set `ARCHITECT_PRODUCT_TOKEN` if Architect is used. Without it Architect answers 503.
+- [ ] Merge this branch (PR) and deploy. Nothing here merges or deploys.
+- [ ] Do not add the `CLOUDFLARE_API_TOKEN` secret until the production gate is wanted: `auto-deploy.yml` deploys `main` once it is set.

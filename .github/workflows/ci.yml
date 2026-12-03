@@ -1,0 +1,26 @@
+# Gate for every push and pull request: fresh install, lint, strict typecheck and the test suite.
+# No schedule (keeps Actions minutes free). A newer push cancels the run it supersedes.
+# Runs on GitHub-hosted Linux by default; set repo variable CI_RUNNER to route it elsewhere.
+name: CI
+on:
+  push:
+    branches: [main, "feat/**"]
+  pull_request:
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  check:
+    name: lint, typecheck, test
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Clean install
+        run: npm ci
+      - name: Gate (lint, typecheck, build, tests)
+        run: npm run check
