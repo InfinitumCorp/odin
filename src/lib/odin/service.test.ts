@@ -269,6 +269,23 @@ describe("ODIN° exercise backend", () => {
     assert.equal((await odin.verify()).ok, true);
   });
 
+  it("does not let an analyst draft, or count, a situation above its clearance", async () => {
+    const odin = await createOdin();
+    const world = (odin as unknown as { world: { alerts: Array<{ id: string; classification: number; needsDecision: boolean; courseId?: string }> } }).world;
+    const alert = world.alerts.find((item) => item.id === "alt-mesh");
+    assert.ok(alert, "the mesh situation is on the picture");
+    alert.classification = 3;
+    const visibleOpen = world.alerts.filter((item) => item.needsDecision && !item.courseId && item.classification <= 2).length;
+    const analyst = await odin.draft("analyst");
+    assert.equal(analyst.ok, true);
+    assert.equal(analyst.drafted, visibleOpen, "the analyst's count covers only what it can see");
+    assert.equal(alert.courseId, undefined, "the hidden situation is not drafted by an analyst");
+    const commander = await odin.draft("commander");
+    assert.equal(commander.ok, true);
+    assert.equal(commander.drafted, 1, "the commander drafts the situation the analyst could not");
+    assert.ok(alert.courseId);
+  });
+
   it("answers from the picture and does not invent a weapon", async () => {
     const odin = await createOdin();
     const scene = await odin.ask("commander", "What is happening with the depot vehicle?");

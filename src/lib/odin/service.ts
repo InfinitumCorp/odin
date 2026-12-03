@@ -832,6 +832,8 @@ export class OdinService {
     let count = 0;
     for (const alert of this.world.alerts) {
       if (!alert.needsDecision || alert.courseId) continue;
+      // A role drafts only what it can see. A hidden situation is not drafted, and not counted.
+      if (alert.classification > ROLE_CLEARANCE[role]) continue;
       const course = courseFor(alert, this.nextId("course"));
       if (!course) continue;
       alert.courseId = course.id;

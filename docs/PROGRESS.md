@@ -154,6 +154,11 @@ Not in the gate: `src/lib/odin/api.ts` and `src/routes/**`, the TanStack console
 - Now: the body is read as a stream and refused past 512 KiB (`EON_MAX_BYTES`), with a declared `content-length` over the limit refused before reading. The picture says the feed is bad and carries no fixes.
 - Tests: `src/lib/odin/eon.test.ts` (an oversized feed is refused; a normal feed still reads). Gate: 86 tests pass.
 
+### 25. An analyst drafts only what the analyst can see
+- Before: `draft` drafted every open situation, whatever its level, and the count it returned included situations the analyst cannot see.
+- Now: `draft` skips a situation above the caller's clearance, so the count covers only what the caller sees. The commander drafts the rest.
+- Test: `src/lib/odin/service.test.ts` (a TS situation is not drafted or counted for an analyst; the commander drafts it). Gate: 87 tests pass.
+
 ### Open: what a durable ledger needs before it can ship
 - The ledger is still memory only. Signing keys are generated per isolate (`createOdin`), and the exercise world is rebuilt on start. A persisted ledger alone would fail verification after a restart, because its signers would no longer be authorized, and the picture would not match its history.
 - Needs a decision from William: where the signer keys live (a Worker secret, or Durable Object storage), and whether the exercise world is persisted with the ledger or a restart is still a new exercise.
