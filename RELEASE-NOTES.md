@@ -29,7 +29,8 @@ Branch `feat/odin-mil-backend-12h`. Backend only. A simulation: no weapons-relea
 - Every picture re-verifies the whole ledger. Cost grows with ledger length.
 - `src/lib/odin/api.ts` (console server functions) imports `@tanstack/*`, which is not a dependency of this package, so the typecheck excludes it. Its auth is covered by `console-auth.ts` tests only.
 - `npm audit`: 0 vulnerabilities on the release commit (run 3 Dec 2026).
-- The legacy `/architct/v1` path and `ARCHITCT_PRODUCT_TOKEN` are still read, for one release. Remove after confirming no caller.
+- The retired `/architct/v1` path and `ARCHITCT_PRODUCT_TOKEN` name were removed in this pass (no caller found in InfinitumCorp; the route now 404s). Use `ARCHITECT_PRODUCT_TOKEN` only.
 
 ### Breaking changes
-- None to the HTTP contract in this pass. Every route except `/api/odin/health` needs a Cumulus ID token (`typ` ID, not access token).
+- Removed: the `/architct/v1/actions` alias (404 now) and the `ARCHITCT_PRODUCT_TOKEN` name. Nothing is deployed yet, so no live caller is affected. Use `/architect/v1/actions` and `ARCHITECT_PRODUCT_TOKEN`.
+- Otherwise none to the HTTP contract in this pass. Every route except `/api/odin/health` needs a Cumulus ID token (`typ` ID, not access token).

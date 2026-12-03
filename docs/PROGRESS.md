@@ -354,6 +354,13 @@ Not in the gate: `src/lib/odin/api.ts` and `src/routes/**`, the TanStack console
 - Checked: `wrangler deploy --dry-run` lists all three bindings with their limits; `npm run smoke` passes. Not exercised against a live account, and nothing was deployed.
 - README, RELEASE-NOTES and this checklist updated to match.
 
+### 58. The retired `/architct/v1` alias and `ARCHITCT_PRODUCT_TOKEN` are removed
+- Before: the Worker and the console still served `/architct/v1/actions` and read `ARCHITCT_PRODUCT_TOKEN`, kept "for one release". Nothing in InfinitumCorp calls them (a code search finds only this repo and an old handoff note that says to remove them).
+- Now: only `/architect/v1/actions` is routed, and only `ARCHITECT_PRODUCT_TOKEN` is read. `/architct/v1/actions` is 404 for any caller. The old console route files are deleted.
+- Tests: `src/worker.test.ts` (the retired path is 404), `src/lib/odin/architect.test.ts` (the old token name does not configure Architect, so 503).
+- Not deployed, so no caller can have been relying on it. Reversible with `git revert` on this branch.
+- Gate: 165 tests pass.
+
 ## Ship checklist (12-hour pass, 3 Dec 2026)
 
 Verified in this worktree and on a fresh clone of `feat/odin-mil-backend-12h`:
@@ -370,7 +377,7 @@ Verified in this worktree and on a fresh clone of `feat/odin-mil-backend-12h`:
 Known, not fixed in this pass (each one is in the queue for William):
 - [ ] The ledger and exercise world are in memory. The Durable Object store is built and tested but not bound. Needs his decision (binding, migration, whether the world persists).
 - [ ] `src/lib/odin/api.ts` (console server functions) imports `@tanstack/*`, which is not a dependency. It is outside the typecheck. Its Cumulus ID gate is covered by `console-auth.ts` tests only.
-- [ ] The legacy `/architct/v1` path and the `ARCHITCT_PRODUCT_TOKEN` name are still served, kept for one release. Remove them once nothing calls them.
+- [x] The legacy `/architct/v1` path and the `ARCHITCT_PRODUCT_TOKEN` name are removed (item 58). A code search of InfinitumCorp found no caller.
 - [x] Rate limits are declared in `wrangler.toml` as three `[[ratelimits]]` bindings (namespace ids 7401 to 7403, chosen here; they must be unique in the Cloudflare account). `wrangler deploy --dry-run` lists all three. Not yet exercised against a live account.
 - [ ] Every picture re-verifies the whole ledger (signature checks are memoized; the chain is re-walked).
 

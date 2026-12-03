@@ -224,9 +224,7 @@ describe("ODIN° exercise backend", () => {
     const names = ARCHITECT_ACTIONS.map((item) => item.name);
     assert.equal(names.includes("decide"), false);
     const previous = process.env.ARCHITECT_PRODUCT_TOKEN;
-    const legacy = process.env.ARCHITCT_PRODUCT_TOKEN;
     process.env.ARCHITECT_PRODUCT_TOKEN = "product-token";
-    delete process.env.ARCHITCT_PRODUCT_TOKEN;
     try {
       const missing = await handleArchitectRequest(new Request("http://local/architect/v1/actions/decide", {
         method: "POST",
@@ -237,16 +235,12 @@ describe("ODIN° exercise backend", () => {
     } finally {
       if (previous === undefined) delete process.env.ARCHITECT_PRODUCT_TOKEN;
       else process.env.ARCHITECT_PRODUCT_TOKEN = previous;
-      if (legacy === undefined) delete process.env.ARCHITCT_PRODUCT_TOKEN;
-      else process.env.ARCHITCT_PRODUCT_TOKEN = legacy;
     }
   });
 
   it("refuses Architect when the product token is missing or wrong", async () => {
     const previous = process.env.ARCHITECT_PRODUCT_TOKEN;
-    const legacy = process.env.ARCHITCT_PRODUCT_TOKEN;
     delete process.env.ARCHITECT_PRODUCT_TOKEN;
-    delete process.env.ARCHITCT_PRODUCT_TOKEN;
     try {
       const open = await handleArchitectRequest(new Request("http://local/architect/v1/actions/file_note", {
         method: "POST",
@@ -254,22 +248,20 @@ describe("ODIN° exercise backend", () => {
       }), "file_note");
       // Not configured at all is 503: the operator must set the token, the caller did nothing wrong.
       assert.equal(open.status, 503);
-      process.env.ARCHITCT_PRODUCT_TOKEN = "product-token";
+      process.env.ARCHITECT_PRODUCT_TOKEN = "product-token";
       const wrong = await handleArchitectRequest(new Request("http://local/architect/v1/actions/file_note", {
         method: "POST",
         headers: { authorization: "Bearer other" },
         body: "{}",
       }), "file_note");
       assert.equal(wrong.status, 401);
-      const legacyOk = await handleArchitectRequest(new Request("http://local/architect/v1/actions", {
+      const listed = await handleArchitectRequest(new Request("http://local/architect/v1/actions", {
         headers: { authorization: "Bearer product-token" },
       }), "");
-      assert.equal(legacyOk.status, 200);
+      assert.equal(listed.status, 200);
     } finally {
       if (previous === undefined) delete process.env.ARCHITECT_PRODUCT_TOKEN;
       else process.env.ARCHITECT_PRODUCT_TOKEN = previous;
-      if (legacy === undefined) delete process.env.ARCHITCT_PRODUCT_TOKEN;
-      else process.env.ARCHITCT_PRODUCT_TOKEN = legacy;
     }
   });
 

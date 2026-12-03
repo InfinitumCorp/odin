@@ -46,19 +46,20 @@ describe("ODIN° Worker routing", () => {
     assert.equal(withClient.status, 401);
   });
 
-  it("serves the Architect action list only to the product token, on the current path and the alias", async () => {
-    for (const path of ["/architect/v1/actions", "/architct/v1/actions"]) {
-      const anonymous = await send(path, {}, ENV_WITH_ARCHITECT);
-      assert.equal(anonymous.status, 401, path);
-      const listed = await send(
-        path,
-        { headers: { authorization: `Bearer ${ARCHITECT_TOKEN}` } },
-        ENV_WITH_ARCHITECT,
-      );
-      assert.equal(listed.status, 200, path);
-      const names = ((await listed.json()) as { name: string }[]).map((action) => action.name);
-      assert.ok(names.includes("read_picture"), path);
-    }
+  it("serves the Architect action list only to the product token, and the retired spelling is 404", async () => {
+    const retired = await send("/architct/v1/actions", {}, ENV_WITH_ARCHITECT);
+    assert.equal(retired.status, 404);
+    const path = "/architect/v1/actions";
+    const anonymous = await send(path, {}, ENV_WITH_ARCHITECT);
+    assert.equal(anonymous.status, 401);
+    const listed = await send(
+      path,
+      { headers: { authorization: `Bearer ${ARCHITECT_TOKEN}` } },
+      ENV_WITH_ARCHITECT,
+    );
+    assert.equal(listed.status, 200);
+    const names = ((await listed.json()) as { name: string }[]).map((action) => action.name);
+    assert.ok(names.includes("read_picture"));
   });
 
   it("does not route a look-alike prefix to the ODIN° or Architect handlers", async () => {

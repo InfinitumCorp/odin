@@ -10,7 +10,6 @@ import { respond } from "./respond.ts";
  *   GET  /architect/v1/actions
  *   POST /architect/v1/actions/{name}   { runId, payload }
  *
- * /architct/v1 is still served as an alias for one release.
  */
 
 /** Ledger attribution for actions taken through the product token. No person acted, so no Cumulus ID subject. */
@@ -57,8 +56,6 @@ function runIdOf(body: Record<string, unknown>): string | null {
 
 export interface ArchitectEnv extends LedgerEnv {
   ARCHITECT_PRODUCT_TOKEN?: string;
-  /** Previous name, still read for one release. */
-  ARCHITCT_PRODUCT_TOKEN?: string;
 }
 
 /**
@@ -67,7 +64,7 @@ export interface ArchitectEnv extends LedgerEnv {
  */
 function productToken(env: ArchitectEnv | undefined): string | undefined {
   const source: ArchitectEnv = env ?? (typeof process !== "undefined" ? process.env : {});
-  return source.ARCHITECT_PRODUCT_TOKEN || source.ARCHITCT_PRODUCT_TOKEN || undefined;
+  return source.ARCHITECT_PRODUCT_TOKEN || undefined;
 }
 
 function digest(value: string) {

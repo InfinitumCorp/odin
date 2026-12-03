@@ -34,14 +34,10 @@ describe("Architect action contract", () => {
     }
   });
 
-  it("accepts the legacy token name only when the current one is not set", async () => {
-    const legacy = await call("", { method: "GET", token: TOKEN }, { ARCHITCT_PRODUCT_TOKEN: TOKEN });
-    assert.equal(legacy.status, 200);
-    const both = await call("", { method: "GET", token: "legacy-value-0123456789abcdef" }, {
-      ARCHITECT_PRODUCT_TOKEN: TOKEN,
-      ARCHITCT_PRODUCT_TOKEN: "legacy-value-0123456789abcdef",
-    });
-    assert.equal(both.status, 401);
+  it("does not read the retired token name", async () => {
+    // The old ARCHITCT_ spelling was removed with the /architct/v1 alias: it is not configured, so 503.
+    const retired = await call("", { method: "GET", token: TOKEN }, { ARCHITCT_PRODUCT_TOKEN: TOKEN });
+    assert.equal(retired.status, 503);
   });
 
   it("rejects an empty bearer and a token of a different length", async () => {
