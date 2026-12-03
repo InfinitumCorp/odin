@@ -48,6 +48,8 @@ ODIN°™ signs people in with Cumulus ID (`id.cumuluscloud.app`). No app-local 
 - A verified subject's clearance comes from `ODIN_ANALYST_SUBS` and `ODIN_COMMANDER_SUBS` (comma-separated Cumulus ID subjects). Anyone else signed in is an observer.
 - A request's `role` is honoured only up to that clearance. It cannot raise it.
 - With no `CUMULUS_ID_CLIENT_ID`, every signed route answers 503. There is no open mode.
+- Each human action is recorded on the private ledger with the verified Cumulus ID subject (`payload.by`). That subject is never shown in the picture. Architect actions are recorded as `architect`.
+- Request bodies are capped at 16 KiB (413 above that).
 
 Worker variables (not secrets): `CUMULUS_ID_CLIENT_ID`, `CUMULUS_ID_ISSUER` (optional, https only), `ODIN_ANALYST_SUBS`, `ODIN_COMMANDER_SUBS`.
 
