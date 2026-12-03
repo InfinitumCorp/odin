@@ -141,11 +141,18 @@ export class EonSource {
     const at = this.now().getTime();
     if (this.last && at - this.last.at < this.ttlMs) return this.last.pull;
     if (!this.pending) {
-      this.pending = this.pull().then((pull) => {
-        this.last = { at: this.now().getTime(), pull };
-        this.pending = null;
-        return pull;
-      });
+      this.pending = this.pull().then(
+        (pull) => {
+          this.last = { at: this.now().getTime(), pull };
+          this.pending = null;
+          return pull;
+        },
+        // Never leave a rejected pull cached: the next call tries again.
+        () => {
+          this.pending = null;
+          return { status: this.status("down", "The E(O)N™ feed could not be read."), tracks: [] };
+        },
+      );
     }
     return this.pending;
   }
@@ -171,6 +178,13 @@ export class EonSource {
     if (!id || !secret) {
       return {
         status: this.status("not-configured", "The E(O)N™ feed is not connected. No Access service token is configured."),
+        tracks: [],
+      };
+    }
+    // The Access token is a secret. It is sent only over https, whatever EON_FEED_URL says.
+    if (!this.url.startsWith("https://")) {
+      return {
+        status: this.status("down", "The E(O)N™ feed URL must be https. The Access token was not sent."),
         tracks: [],
       };
     }

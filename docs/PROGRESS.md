@@ -79,6 +79,12 @@ Not in the gate: `src/lib/odin/api.ts` and `src/routes/**`, the TanStack console
 - Now: an odd node is promoted, and the leaf count is folded into the root. Tests in `src/lib/odin/firmament/ledger.test.ts`.
 - Gate: 69 tests pass.
 
+### 10. The E(O)N™ Access token only goes over https
+- Before: `EON_FEED_URL` was used as given. An http URL would have carried the Access service token in clear text.
+- Now: a non-https feed URL is "down" with "The Access token was not sent", and no request is made.
+- A rejected pull no longer stays cached. The next read tries again.
+- Test: `src/lib/odin/eon.test.ts`. Gate: 70 tests pass.
+
 ### Not changed, flagged for William
 - `.github/workflows/auto-deploy.yml` (on `main`) deploys the Worker to Cloudflare production every 30 minutes once a `CLOUDFLARE_API_TOKEN` secret exists. The secret is not set, so every run is a no-op. This branch does not touch it. Adding the secret would start production deploys from `main`.
 

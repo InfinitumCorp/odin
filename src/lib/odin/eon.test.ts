@@ -59,6 +59,18 @@ describe("E(O)N™ MIL feed", () => {
     assert.equal(picture.eon?.state, "not-configured");
   });
 
+  it("never sends the Access token over plain http, and says why", async () => {
+    const calls: Call[] = [];
+    const source = new EonSource({
+      env: { ...TOKEN, EON_FEED_URL: "http://eon.example.test/api/eon/feed/odin" },
+      fetch: fakeFetch(() => Response.json(FEED), calls),
+    });
+    const pull = await source.get();
+    assert.equal(calls.length, 0);
+    assert.equal(pull.status.state, "down");
+    assert.match(pull.status.line, /must be https/);
+  });
+
   it("pulls with the Access headers and merges fixes as CUI with the frame labelled", async () => {
     const calls: Call[] = [];
     const source = new EonSource({ env: TOKEN, fetch: fakeFetch(() => Response.json(FEED), calls) });
