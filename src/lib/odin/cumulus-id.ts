@@ -210,7 +210,8 @@ export async function signIn(
     return { ok: false, status: 503, error: "Cumulus ID sign-in is not configured for this exercise service." };
   }
   const header = request.headers.get("authorization") ?? "";
-  const match = /^Bearer\s+(\S{1,4096})$/.exec(header);
+  // The auth scheme is case-insensitive (RFC 7235), so `bearer` is accepted too.
+  const match = /^Bearer\s+(\S{1,4096})$/i.exec(header);
   if (!match) {
     return { ok: false, status: 401, error: "Sign in with Cumulus ID to use the exercise API." };
   }

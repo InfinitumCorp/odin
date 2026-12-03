@@ -188,6 +188,11 @@ Not in the gate: `src/lib/odin/api.ts` and `src/routes/**`, the TanStack console
 - README HTTP table updated, and the 405 and 503 rules stated.
 - Gate: 95 tests pass.
 
+### 31. The bearer scheme is case-insensitive
+- Before: `bearer <token>` (lower case) was refused with 401, though RFC 7235 makes the scheme case-insensitive. The Architect check already accepted it.
+- Now: the Cumulus ID check accepts any case. A header with no scheme is still 401.
+- Test: `src/lib/odin/http.test.ts`. Gate: 96 tests pass.
+
 ### Open: what a durable ledger needs before it can ship
 - The ledger is still memory only. Signing keys are generated per isolate (`createOdin`), and the exercise world is rebuilt on start. A persisted ledger alone would fail verification after a restart, because its signers would no longer be authorized, and the picture would not match its history.
 - Needs a decision from William: where the signer keys live (a Worker secret, or Durable Object storage), and whether the exercise world is persisted with the ledger or a restart is still a new exercise.

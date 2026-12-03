@@ -173,6 +173,22 @@ describe("ODIN° HTTP API sign-in", () => {
     assert.equal(res.status, 413);
   });
 
+  it("accepts the bearer scheme in any case, and still refuses a token with no scheme", async () => {
+    const token = await mint({ sub: OBSERVER_SUB });
+    const lower = await handleOdinRequest(
+      new Request("http://local/api/odin/session", { headers: { authorization: `bearer ${token}` } }),
+      "session",
+      { env: ENV, cid: { fetch: jwksFetch as typeof fetch, now: () => NOW } },
+    );
+    assert.equal(lower.status, 200);
+    const bare = await handleOdinRequest(
+      new Request("http://local/api/odin/session", { headers: { authorization: token } }),
+      "session",
+      { env: ENV, cid: { fetch: jwksFetch as typeof fetch, now: () => NOW } },
+    );
+    assert.equal(bare.status, 401);
+  });
+
   it("refuses a token issued in the future", async () => {
     const res = await call("picture?role=observer", { token: await mint({ iat: NOW / 1000 + 3600 }) });
     assert.equal(res.status, 401);
