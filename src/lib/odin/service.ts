@@ -384,6 +384,8 @@ export interface OdinSigners {
 export class OdinService {
   private world = seedWorld();
   private readonly pending: Pending[] = [];
+  /** The last change queued in this isolate. Each change waits for it. */
+  private turn: Promise<unknown> = Promise.resolve();
   private lastReal: number;
   private readonly ledger: Ledger;
   private readonly signers: OdinSigners;
@@ -446,7 +448,18 @@ export class OdinService {
    * before the failure stay on it, and the chain still verifies. Each change queues one entry,
    * so in practice a failed change leaves none.
    */
+  /**
+   * Runs one change at a time. A Worker isolate takes overlapping requests, and a change
+   * awaits its ledger write, so without this queue a second change could start from a
+   * half-done first one, and a failed first change would undo the second one's work.
+   */
   private async atomically<T>(change: () => Promise<T>): Promise<T> {
+    const run = this.turn.then(() => this.atomicallyNow(change));
+    this.turn = run.catch(() => undefined);
+    return run;
+  }
+
+  private async atomicallyNow<T>(change: () => Promise<T>): Promise<T> {
     const snapshot = { world: structuredClone(this.world), lastReal: this.lastReal };
     try {
       return await change();
@@ -745,7 +758,7 @@ export class OdinService {
   }
 
   private async askNow(role: Role, question: string, by?: string) {
-    await this.catchUp();
+    await this.catchUpNow();
     const q = question.toLowerCase();
     const ceiling = ROLE_CLEARANCE[role];
     const cites: string[] = [];
@@ -864,7 +877,7 @@ export class OdinService {
   }
 
   private async draftNow(role: Role, by?: string) {
-    await this.catchUp();
+    await this.catchUpNow();
     if (ROLE_CLEARANCE[role] < 2) {
       return {
         ok: false as const,
@@ -905,7 +918,7 @@ export class OdinService {
   }
 
   private async decideNow(role: Role, courseId: string, decision: "approve" | "reject", note?: string, by?: string) {
-    await this.catchUp();
+    await this.catchUpNow();
     if (role !== "commander") {
       return {
         ok: false as const,
@@ -968,7 +981,7 @@ export class OdinService {
   }
 
   private async advanceTaskNow(role: Role, taskId: string, status: "in-progress" | "done", by?: string) {
-    await this.catchUp();
+    await this.catchUpNow();
     if (ROLE_CLEARANCE[role] < 2) {
       return { ok: false as const, error: "An observer can read the picture. An analyst or the commander updates a task." };
     }
@@ -1117,7 +1130,7 @@ export class OdinService {
   }
 
   private async sendTrafficNow(role: Role, to: string, body: string, by?: string) {
-    await this.catchUp();
+    await this.catchUpNow();
     if (ROLE_CLEARANCE[role] < 2) {
       return { ok: false as const, error: "An observer cannot send on FABRIC™. An analyst or the commander can." };
     }
@@ -1156,7 +1169,7 @@ export class OdinService {
   }
 
   private async observeNow(role: Role, note: string, by?: string) {
-    await this.catchUp();
+    await this.catchUpNow();
     const item: Observation = {
       id: this.nextId("obs"),
       author: ROLE_ACTOR[role],

@@ -43,6 +43,27 @@ describe("ODIN° a failed ledger write leaves the picture as it was", () => {
     assert.equal((await odin.verify()).ok, true);
   });
 
+  it("does not let one failed change undo a change that ran alongside it", async () => {
+    const store = new FlakyStore();
+    const odin = await createOdin({ now: FIXED, store });
+
+    // Two requests overlap in one isolate. The first write fails; the second must still land.
+    store.failNext = true;
+    const [first, second] = await Promise.allSettled([
+      odin.observe("analyst", "First note, whose write fails."),
+      odin.observe("analyst", "Second note, written after."),
+    ]);
+    assert.equal(first!.status, "rejected");
+    assert.equal(second!.status, "fulfilled");
+
+    const picture = await odin.picture("analyst", false);
+    const texts = picture.observations.map((o) => ("note" in o ? o.note : ""));
+    assert.ok(texts.includes("Second note, written after."), "the second note is on the picture");
+    assert.ok(!texts.includes("First note, whose write fails."), "the failed note is not");
+    assert.ok(store.rows.some((r) => String(r.payload.summary).includes("Second note, written after.")));
+    assert.equal((await odin.verify()).ok, true);
+  });
+
   it("rolls back a field note the same way, and the service carries on after the failure", async () => {
     const store = new FlakyStore();
     const odin = await createOdin({ now: FIXED, store });

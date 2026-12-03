@@ -260,3 +260,11 @@ Not in the gate: `src/lib/odin/api.ts` and `src/routes/**`, the TanStack console
 - The `/` pointer and the 404 on other paths now send `x-content-type-options: nosniff` and `referrer-policy: no-referrer`. Test in `src/worker.test.ts`.
 - README HTTP section states the 404 and Architect 503 rules.
 - Gate: 116 tests pass.
+
+### 43. Changes in one isolate run one at a time
+- Before: `OdinService.atomically()` snapshotted the picture per change, but two overlapping requests in one isolate could interleave on the ledger await. If the first write failed, its rollback also undid the second change's picture work and cleared its queued audit entry, so a note that had been accepted could vanish from the picture.
+- Now: every state-changing call (`ask`, `draft`, `decide`, `advanceTask`, `sendTraffic`, `observe`, `catchUp`) waits for the one before it in the isolate. The `*Now` bodies call `catchUpNow` so the lock is never taken twice.
+- Test: `src/lib/odin/service-rollback.test.ts` (two overlapping notes, the first write fails; the second lands on the picture and in the ledger; the chain verifies). The test failed before the change.
+- Scope: this serializes one isolate only. Two isolates over one shared store are still covered by the ledger's conditional append (item 14), not by this queue. The durable store decision is still open.
+- Gate: 117 tests pass.
+
