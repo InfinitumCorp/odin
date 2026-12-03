@@ -115,6 +115,12 @@ Not in the gate: `src/lib/odin/api.ts` and `src/routes/**`, the TanStack console
 - Now: every ODIN° and Architect JSON answer sends `cache-control: no-store`, `x-content-type-options: nosniff` and `referrer-policy: no-referrer` (`src/lib/odin/respond.ts`).
 - Test: `src/lib/odin/http.test.ts` (health answer carries the three headers). Gate: 75 tests pass.
 
+### 17. The Worker's own routing has tests
+- Before: `src/worker.ts` (the path split between ODIN°, Architect, `/health`, the `/architct` alias and the labyrinth relay) had no test. It was typechecked only.
+- Now: `src/worker.test.ts` (5) covers the root pointer and 404, `/health` and `/api/odin/health`, that every role-bearing route is 503 without a client id and 401 without a token, the Architect list on `/architect/v1` and the `/architct/v1` alias (product token only), and look-alike prefixes that must not route.
+- The file is in `npm test` and in the typecheck include.
+- Gate: 80 tests pass.
+
 ### Open: what a durable ledger needs before it can ship
 - The ledger is still memory only. Signing keys are generated per isolate (`createOdin`), and the exercise world is rebuilt on start. A persisted ledger alone would fail verification after a restart, because its signers would no longer be authorized, and the picture would not match its history.
 - Needs a decision from William: where the signer keys live (a Worker secret, or Durable Object storage), and whether the exercise world is persisted with the ledger or a restart is still a new exercise.
