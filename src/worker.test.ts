@@ -90,3 +90,21 @@ describe("ODIN° Worker rate limit on every route", () => {
     assert.equal(architect.status, 429, "the same budget covers Architect and the relay");
   });
 });
+
+describe("ODIN° Worker safe failures", () => {
+  it("turns a failure that escapes a route into a fixed 500 that names no detail", async () => {
+    const env = {} as WorkerEnv;
+    Object.defineProperty(env, "INFINITUM_GEO_ENABLED", {
+      get() {
+        throw new Error("binding internals: secret-detail-xyz");
+      },
+    });
+    const res = await send("/api/odin/health", {}, env);
+    assert.equal(res.status, 500);
+    assert.equal(res.headers.get("cache-control"), "no-store");
+    assert.equal(res.headers.get("x-content-type-options"), "nosniff");
+    const text = await res.text();
+    assert.equal(text, JSON.stringify({ ok: false, error: "The exercise backend failed." }));
+    assert.ok(!text.includes("secret-detail-xyz"));
+  });
+});
