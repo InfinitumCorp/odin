@@ -9,7 +9,7 @@ Branch `feat/odin-mil-backend-12h`. Backend only. A simulation: no weapons-relea
 - `RELEASE-NOTES.md` and a "Ship checklist" in `docs/PROGRESS.md`.
 
 ### Already on this branch (see docs/PROGRESS.md for each item)
-- Cumulus ID sign-in on every role-bearing HTTP route and on the console server functions. Access tokens and malformed tokens are refused. No Amazon Cognito anywhere.
+- Cumulus ID sign-in on every role-bearing HTTP route and on the console server functions. Access tokens and malformed tokens are refused. No Amazon-hosted sign-in anywhere.
 - Roles are capped at the caller's Cumulus ID grant; a request never raises clearance. Architect is capped at analyst.
 - Request bodies capped at 16 KiB, streamed. Unexpected errors return a fixed message; details stay in the Worker log.
 - Firmament ledger: serial appends, conditional head check, fail-closed signer list, exact entry-field check, signature and verdict caching.

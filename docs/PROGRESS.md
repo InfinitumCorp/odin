@@ -333,7 +333,7 @@ Not in the gate: `src/lib/odin/api.ts` and `src/routes/**`, the TanStack console
 
 Done and verified in this worktree:
 - [x] Fresh install (`npm ci`) and `npm run check` (lint, strict typecheck, build, 148 tests) pass locally.
-- [x] Secret scan in `scripts/lint.mjs` (no committed env files, key literals, analytics, ad or Cognito code).
+- [x] Secret scan in `scripts/lint.mjs` (no committed env files, key literals, analytics, ad or Amazon sign-in code).
 - [x] CI workflow added: `.github/workflows/ci.yml` (no schedule; `CI_RUNNER` override).
 - [x] RELEASE-NOTES.md written.
 
