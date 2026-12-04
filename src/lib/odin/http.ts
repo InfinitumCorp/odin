@@ -10,6 +10,7 @@ import { respond } from "./respond.ts";
 import type { Role } from "./types.ts";
 import { consumeRate, RULES, type RateLimitEnv, type RateStore } from "./ratelimit.ts";
 import { API_VERSION, metricsSnapshot, recordResponse } from "./telemetry.ts";
+import { IDEMPOTENCY_HEADER, withIdempotency } from "./idempotency.ts";
 
 export type OdinHttpEnv = EonEnv & CumulusIdEnv & LedgerEnv & RateLimitEnv;
 
@@ -127,7 +128,12 @@ export async function handleOdinRequest(
   splat: string,
   options: OdinHttpOptions = {},
 ): Promise<Response> {
-  const response = await handleOdinRoute(request, splat, options);
+  const path = splat.replace(/^\/+|\/+$/g, "");
+  // A write that names an Idempotency-Key is answered once per key; a retry gets the first answer back.
+  const response =
+    request.method === "POST" && POST_PATHS.has(path) && request.headers.has(IDEMPOTENCY_HEADER)
+      ? await withIdempotency(request, path, () => handleOdinRoute(request, splat, options))
+      : await handleOdinRoute(request, splat, options);
   // Counts the answer by route and class, and logs a refusal. Nothing about the caller is recorded.
   recordResponse(splat.replace(/^\/+|\/+$/g, ""), response.status);
   return response;

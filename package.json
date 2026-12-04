@@ -6,7 +6,7 @@
     "node": ">=22.18"
   },
   "scripts": {
-    "test": "node --experimental-strip-types --test src/worker.test.ts src/lib/odin/service.test.ts src/lib/odin/service-rollback.test.ts src/lib/odin/eon.test.ts src/labyrinth/labyrinth.test.ts src/lib/odin/architect.test.ts src/lib/odin/http.test.ts src/lib/odin/console-auth.test.ts src/lib/odin/firmament/ledger.test.ts src/lib/odin/firmament/keys.test.ts src/lib/odin/firmament/durable-store.test.ts src/lib/odin/ledger-seed.test.ts src/lib/odin/ratelimit.test.ts src/lib/odin/telemetry.test.ts src/lib/geo/dat.test.ts src/lib/geo/settings.test.ts src/lib/geo/router.test.ts src/lib/geo/fetch.test.ts src/handoff-contract.test.ts",
+    "test": "node --experimental-strip-types --test src/worker.test.ts src/lib/odin/service.test.ts src/lib/odin/service-rollback.test.ts src/lib/odin/eon.test.ts src/labyrinth/labyrinth.test.ts src/lib/odin/architect.test.ts src/lib/odin/http.test.ts src/lib/odin/console-auth.test.ts src/lib/odin/firmament/ledger.test.ts src/lib/odin/firmament/keys.test.ts src/lib/odin/firmament/durable-store.test.ts src/lib/odin/ledger-seed.test.ts src/lib/odin/ratelimit.test.ts src/lib/odin/telemetry.test.ts src/lib/odin/idempotency.test.ts src/lib/geo/dat.test.ts src/lib/geo/settings.test.ts src/lib/geo/router.test.ts src/lib/geo/fetch.test.ts src/handoff-contract.test.ts",
     "fetch-geo": "node --experimental-strip-types scripts/fetch-geo.ts",
     "geo": "node --experimental-strip-types src/cli.ts",
     "typecheck:labyrinth": "tsc --noEmit --strict --skipLibCheck --target ES2022 --module NodeNext --moduleResolution NodeNext --allowImportingTsExtensions src/labyrinth/*.ts",

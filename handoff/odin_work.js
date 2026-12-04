@@ -68,6 +68,7 @@ export const API = [
     { method: "GET", path: "/api/odin/picture", body: "query role" },
     { method: "GET", path: "/api/odin/feeds", body: "query role" },
     { method: "GET", path: "/api/odin/session", body: null },
+    { method: "GET", path: "/api/odin/metrics", body: null },
     { method: "GET", path: "/api/odin/ledger", body: "query role, optional limit (1 to 500) and after (seq)" },
     { method: "POST", path: "/api/odin/ask", body: { role: "", question: "" } },
     { method: "POST", path: "/api/odin/courses", body: { role: "" } },

@@ -610,3 +610,50 @@ describe("ODIN° API version and operational metrics", () => {
     assert.equal(text.includes(COMMANDER_SUB), false);
   });
 });
+
+describe("ODIN° idempotent writes over HTTP", () => {
+  beforeEach(() => {
+    clearCumulusIdKeyCache();
+    keyFetches = 0;
+  });
+
+  it("files a retried observation once and replays the first answer to the retry", async () => {
+    const token = await mint();
+    const send = (note: string, key: string) =>
+      handleOdinRequest(
+        new Request("http://local/api/odin/observations", {
+          method: "POST",
+          headers: {
+            authorization: `Bearer ${token}`,
+            "content-type": "application/json",
+            "idempotency-key": key,
+          },
+          body: JSON.stringify({ role: "observer", note }),
+        }),
+        "observations",
+        { env: ENV, cid: { fetch: jwksFetch as typeof fetch, now: () => NOW } },
+      );
+    const key = "http-retry-key-0001";
+    const first = await send("Idempotent field note", key);
+    assert.equal(first.status, 200);
+    const second = await send("Idempotent field note", key);
+    assert.equal(second.headers.get("idempotent-replayed"), "true");
+    assert.equal(await second.text(), await (await send("Idempotent field note", key)).text());
+    const reused = await send("A different note", key);
+    assert.equal(reused.status, 422);
+  });
+
+  it("refuses a malformed Idempotency-Key with 400 before any work", async () => {
+    const token = await mint();
+    const res = await handleOdinRequest(
+      new Request("http://local/api/odin/observations", {
+        method: "POST",
+        headers: { authorization: `Bearer ${token}`, "content-type": "application/json", "idempotency-key": "bad key!" },
+        body: JSON.stringify({ role: "observer", note: "x" }),
+      }),
+      "observations",
+      { env: ENV, cid: { fetch: jwksFetch as typeof fetch, now: () => NOW } },
+    );
+    assert.equal(res.status, 400);
+  });
+});

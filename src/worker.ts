@@ -5,6 +5,7 @@ import { handleOdinRequest } from "./lib/odin/http.ts";
 import type { EonEnv } from "./lib/odin/eon.ts";
 import type { CumulusIdEnv } from "./lib/odin/cumulus-id.ts";
 import { clientAddress, consumeRate, RULES, type RateLimitEnv } from "./lib/odin/ratelimit.ts";
+import { recordResponse } from "./lib/odin/telemetry.ts";
 
 export type WorkerEnv = EonEnv & ArchitectEnv & CumulusIdEnv & RateLimitEnv;
 
@@ -47,6 +48,7 @@ async function route(request: Request, env: WorkerEnv): Promise<Response> {
   // Every request, on every route, counts against its client address before any work is done.
   const address = await consumeRate(RULES.address, clientAddress(request), env);
   if (!address.ok) {
+    recordResponse(new URL(request.url).pathname.replace(/^\/api\/odin\/?/, ""), 429);
     return new Response("Too many requests. Try again later.", {
       status: 429,
       headers: {
