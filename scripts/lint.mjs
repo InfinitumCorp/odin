@@ -1,7 +1,7 @@
 // Repo lint for the ODIN° backend. No third-party linter is configured, so this
 // checks the rules that matter for a military exercise backend and this public repo:
 //   - no analytics, ad, or Cognito code (MIL rules)
-//   - no env files or private keys committed
+//   - no env files (.env, .dev.vars) or private keys committed
 //   - no literal API keys or tokens
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
@@ -25,8 +25,8 @@ const secretShapes = [
 ];
 
 for (const file of files) {
-  if (/(^|\/)\.env(\.|$)/.test(file) && !file.endsWith(".example")) {
-    problems.push(`${file}: env files must not be committed`);
+  if (/(^|\/)(\.env|\.dev\.vars)(\.|$)/.test(file) && !file.endsWith(".example")) {
+    problems.push(`${file}: env or local secret files must not be committed`);
     continue;
   }
   if (file === "scripts/lint.mjs") continue;
