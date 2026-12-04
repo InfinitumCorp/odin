@@ -564,3 +564,49 @@ describe("ODIN° HTTP rate limits", () => {
     assert.deepEqual(keys, []);
   });
 });
+
+describe("ODIN° API version and operational metrics", () => {
+  beforeEach(() => {
+    clearCumulusIdKeyCache();
+    keyFetches = 0;
+  });
+
+  it("names the contract version on every answer, and in health", async () => {
+    const health = await call("health");
+    assert.equal(health.headers.get("x-odin-api-version"), "1");
+    const body = (await health.json()) as { api: { version: number } };
+    assert.equal(body.api.version, 1);
+    const picture = await call("picture?role=observer", { token: await mint() });
+    assert.equal(picture.headers.get("x-odin-api-version"), "1");
+  });
+
+  it("gives the metrics to a commander and to no lower clearance", async () => {
+    await call("picture?role=observer", { token: await mint() });
+    const commander = await call("metrics", { token: await mint({ sub: COMMANDER_SUB }) });
+    assert.equal(commander.status, 200);
+    const snap = (await commander.json()) as { apiVersion: number; byRoute: Record<string, number>; requests: number };
+    assert.equal(snap.apiVersion, 1);
+    // Counted after each answer, so the picture call made first shows here; this call itself is not yet in it.
+    assert.ok(snap.byRoute.picture! >= 1);
+    assert.ok(snap.requests >= 1);
+    const analyst = await call("metrics", { token: await mint({ sub: ANALYST_SUB }) });
+    assert.equal(analyst.status, 403);
+    const observer = await call("metrics", { token: await mint() });
+    assert.equal(observer.status, 403);
+  });
+
+  it("refuses the metrics without a Cumulus ID, and answers a wrong method with 405", async () => {
+    assert.equal((await call("metrics")).status, 401);
+    const wrong = await call("metrics", { method: "POST", token: await mint({ sub: COMMANDER_SUB }), body: {} });
+    assert.equal(wrong.status, 405);
+    assert.equal(wrong.headers.get("allow"), "GET");
+  });
+
+  it("keeps the metrics free of the caller's subject, address and content", async () => {
+    await call("picture?role=observer", { token: await mint({ sub: "sub-secret-caller-9999" }) });
+    const commander = await call("metrics", { token: await mint({ sub: COMMANDER_SUB }) });
+    const text = await commander.text();
+    assert.equal(text.includes("sub-secret-caller-9999"), false);
+    assert.equal(text.includes(COMMANDER_SUB), false);
+  });
+});

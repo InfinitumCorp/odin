@@ -374,6 +374,13 @@ Not in the gate: `src/lib/odin/api.ts` and `src/routes/**`, the TanStack console
 - Test: `src/worker.test.ts` (a throwing `env` read returns the fixed body and the secret text never appears). A throwing rate-limit binding is still a fail-closed 429, as before.
 - Gate: 166 tests pass. Not deployed.
 
+### 61. Schema version, bounded metrics and a refusal log
+- Before: no contract version on answers, no operational counters, and a refused request left no trace in the Worker log.
+- Now: `src/lib/odin/telemetry.ts`. Every ODIN° answer carries `x-odin-api-version: 1`, and health reports `api.version`. Request counters are kept per fixed route name (anything else counts as `other`, so a caller cannot grow them) and per status class, with refusals counted by reason (sign-in, rate-limit, clearance, request, method, not-found, server). Each refusal is one JSON log line with route, status and reason only.
+- New `GET /api/odin/metrics`: the counters, for a commander only (analyst and observer get 403, no token gets 401, a POST gets 405). The snapshot holds no subject, address, token or content.
+- Tests: `src/lib/odin/telemetry.test.ts` (fixed route keys, class and reason counts, log line fields), `src/lib/odin/http.test.ts` (version header, commander-only metrics, no subject in the output). Gate: 175 tests pass.
+- README HTTP table and RELEASE-NOTES updated. Not deployed.
+
 ## Ship checklist (12-hour pass, 3 Dec 2026)
 
 Verified in this worktree and on a fresh clone of `feat/odin-mil-backend-12h`:

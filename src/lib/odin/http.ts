@@ -9,6 +9,7 @@ import { PayloadTooLargeError, readBoundedJson } from "./body.ts";
 import { respond } from "./respond.ts";
 import type { Role } from "./types.ts";
 import { consumeRate, RULES, type RateLimitEnv, type RateStore } from "./ratelimit.ts";
+import { API_VERSION, metricsSnapshot, recordResponse } from "./telemetry.ts";
 
 export type OdinHttpEnv = EonEnv & CumulusIdEnv & LedgerEnv & RateLimitEnv;
 
@@ -44,7 +45,7 @@ function ledgerPage(params: URLSearchParams): { after: number; limit: number | n
 
 class BadPageError extends Error {}
 
-const GET_PATHS = new Set(["session", "picture", "feeds", "ledger"]);
+const GET_PATHS = new Set(["session", "picture", "feeds", "ledger", "metrics"]);
 const POST_PATHS = new Set(["ask", "courses", "decisions", "tasks", "traffic", "observations"]);
 
 /** A known route with the wrong method is 405 with an Allow header. An unknown route is 404. */
@@ -68,7 +69,8 @@ function tooMany(retryAfter: number) {
 class ClearanceError extends Error {}
 
 function json(body: unknown, status = 200, headers?: HeadersInit) {
-  return respond(body, { status, headers });
+  // Every ODIN° answer names the contract version it was written against.
+  return respond(body, { status, headers: { "x-odin-api-version": String(API_VERSION), ...(headers as Record<string, string>) } });
 }
 
 function fail(error: unknown) {
@@ -125,6 +127,17 @@ export async function handleOdinRequest(
   splat: string,
   options: OdinHttpOptions = {},
 ): Promise<Response> {
+  const response = await handleOdinRoute(request, splat, options);
+  // Counts the answer by route and class, and logs a refusal. Nothing about the caller is recorded.
+  recordResponse(splat.replace(/^\/+|\/+$/g, ""), response.status);
+  return response;
+}
+
+async function handleOdinRoute(
+  request: Request,
+  splat: string,
+  options: OdinHttpOptions = {},
+): Promise<Response> {
   const path = splat.replace(/^\/+|\/+$/g, "");
   const url = new URL(request.url);
   try {
@@ -139,6 +152,7 @@ export async function handleOdinRequest(
         ledger: { ...verify, root: await odin.root() },
         // "configured" when the signers come from the ledger seed; "ephemeral" when they were generated for this isolate.
         signer: odin.signerMode,
+        api: { version: API_VERSION },
         eon: (await (options.eon ?? getEon(env)).get()).status,
         auth: "Cumulus ID",
         note: "Simulated exercise. Not for operational use. Private ledger. No data sale.",
@@ -176,6 +190,11 @@ export async function handleOdinRequest(
     if (request.method === "GET" && path === "feeds") {
       const role = clearedRole(session, roleSchema.parse(url.searchParams.get("role")));
       return json(projectFeeds(await withEon(eon, await odin.picture(role))));
+    }
+    if (request.method === "GET" && path === "metrics") {
+      // Operational counters, not exercise content. Commander only, like every other commander view.
+      clearedRole(session, "commander");
+      return json(metricsSnapshot());
     }
     if (request.method === "GET" && path === "ledger") {
       const role = clearedRole(session, roleSchema.parse(url.searchParams.get("role")));

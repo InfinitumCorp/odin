@@ -27,6 +27,7 @@ Every route except health needs `Authorization: Bearer <Cumulus ID token>`. See 
 | GET | `/api/odin/session` | — (Cumulus ID session and granted clearance) |
 | GET | `/api/odin/picture` | `?role=observer\|analyst\|commander` |
 | GET | `/api/odin/feeds` | `?role=` |
+| GET | `/api/odin/metrics` | — (commander only: request and refusal counters, no content) |
 | GET | `/api/odin/ledger` | `?role=`, optional `&limit=1..500` and `&after=<seq>` to page (entries, head, root, `next`) |
 | GET | `/architect/v1/actions` | Architect action list |
 | POST | `/architect/v1/actions/{name}` | `{ runId, payload }` |
@@ -39,7 +40,7 @@ Every route except health needs `Authorization: Bearer <Cumulus ID token>`. See 
 
 Rate limits are fixed windows. Every request counts against its client address (300 a minute, any route). Each signed request then counts against the verified subject: 240 a minute for reads, 60 a minute for writes. A refusal is 429 with `retry-after`. Each budget has its own Worker rate-limit binding, declared in `wrangler.toml` (`[[ratelimits]]`): `ODIN_RATE_ADDRESS`, `ODIN_RATE_READ` and `ODIN_RATE_WRITE`. The binding decides the count across isolates. Without a binding, each isolate counts on its own.
 
-A known route with the wrong method is 405, with an `allow` header. An unknown route is 404 without a sign-in check. A Cumulus ID issuer that cannot be read is 503. Architect answers 503 until `ARCHITECT_PRODUCT_TOKEN` is set, and 401 for a wrong bearer.
+Every answer carries `x-odin-api-version` (currently `1`); health reports `api.version`. A refused request is one JSON log line with its route, status and reason. A known route with the wrong method is 405, with an `allow` header. An unknown route is 404 without a sign-in check. A Cumulus ID issuer that cannot be read is 503. Architect answers 503 until `ARCHITECT_PRODUCT_TOKEN` is set, and 401 for a wrong bearer.
 
 Roles are exercise clearances, not accounts. Observer is CUI. Analyst is SECRET. Commander is TS.
 

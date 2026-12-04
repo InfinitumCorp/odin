@@ -5,6 +5,9 @@ Branch `feat/odin-mil-backend-12h`. Backend only. A simulation: no weapons-relea
 ## Unreleased (12-hour ship pass, 3 Dec 2026)
 
 ### Added
+- Schema-versioned API: every ODIN° answer carries `x-odin-api-version: 1`; health reports `api.version`.
+- Operational metrics: `GET /api/odin/metrics` (commander only) returns request counts by route and status class, and refusals by reason. Counters use fixed route names only, and hold no subject, address, token or content.
+- Structured refusal log: each refused request writes one JSON line (route, status, reason) to the Worker log.
 - `.github/workflows/ci.yml`: a CI gate on every push and pull request. Fresh `npm ci`, then `npm run check` (lint, strict typecheck, build, Worker packaging, smoke, 166 tests). No schedule; superseded runs are cancelled; runs on `ubuntu-latest` unless the repo variable `CI_RUNNER` is set.
 - `RELEASE-NOTES.md` and a "Ship checklist" in `docs/PROGRESS.md`.
 
