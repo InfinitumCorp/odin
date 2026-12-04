@@ -18,8 +18,16 @@ export interface GeoPaths {
 let forced = false;
 let forcedEnv: string | undefined;
 
+/**
+ * The repository root, for the local data files. A Worker bundle has no file URL for this module,
+ * so it falls back to the working directory; there the file reads fail and geo routing stays off.
+ */
 export function repoRoot(): string {
-  return fileURLToPath(new URL("../../../", import.meta.url));
+  try {
+    return fileURLToPath(new URL("../../../", import.meta.url));
+  } catch {
+    return ".";
+  }
 }
 
 export function defaultGeoPaths(): GeoPaths {

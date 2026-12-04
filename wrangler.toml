@@ -3,6 +3,24 @@ main = "src/worker.ts"
 compatibility_date = "2026-11-05"
 compatibility_flags = ["nodejs_compat"]
 
+# Rate-limit bindings: one per rule in src/lib/odin/ratelimit.ts (RULES). A binding's limit is fixed here,
+# so each rule has its own entry. namespace_id is chosen by us and must be unique in the Cloudflare account;
+# change it if it clashes with another Worker's rate-limit namespace.
+[[ratelimits]]
+name = "ODIN_RATE_ADDRESS"
+namespace_id = "7401"
+simple = { limit = 300, period = 60 }
+
+[[ratelimits]]
+name = "ODIN_RATE_READ"
+namespace_id = "7402"
+simple = { limit = 240, period = 60 }
+
+[[ratelimits]]
+name = "ODIN_RATE_WRITE"
+namespace_id = "7403"
+simple = { limit = 60, period = 60 }
+
 # Global users run on US servers (Ashburn, Virginia); Russia is served by the ru.* copies on Yandex Cloud.
 [placement]
 region = "gcp:us-east4"

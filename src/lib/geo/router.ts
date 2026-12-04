@@ -38,8 +38,15 @@ export function createLiveGeoRouter(paths?: Partial<GeoPaths>): GeoRouter {
 
   async function dataset(): Promise<GeoCatalog | null> {
     if (loaded) return catalog;
-    const geoip = await readOptional(path.join(dataDir, "geoip.dat"));
-    const geosite = await readOptional(path.join(dataDir, "geosite.dat"));
+    // No readable dataset (missing, or no file system as in a Worker) means no note. Delivery is unchanged.
+    let geoip: Uint8Array | null;
+    let geosite: Uint8Array | null;
+    try {
+      geoip = await readOptional(path.join(dataDir, "geoip.dat"));
+      geosite = await readOptional(path.join(dataDir, "geosite.dat"));
+    } catch {
+      return null;
+    }
     if (!geoip && !geosite) return null;
     catalog = loadGeoCatalog(geoip ?? new Uint8Array(), geosite ?? new Uint8Array());
     loaded = true;

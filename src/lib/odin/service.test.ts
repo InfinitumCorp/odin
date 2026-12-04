@@ -3,10 +3,22 @@ import { describe, it } from "node:test";
 import { encodeGeoIpList, encodeGeoSiteList, loadGeoCatalog } from "../geo/dat.ts";
 import { classifyText } from "../geo/policy.ts";
 import type { GeoRouter } from "../geo/router.ts";
-import { createOdin } from "./service.ts";
+import { createOdin, ledgerLevel } from "./service.ts";
 import { projectFeeds } from "./feeds.ts";
 import { ARCHITECT_ACTIONS, handleArchitectRequest } from "./architect.ts";
 import { isRedacted } from "./types.ts";
+
+describe("ODIN° ledger labels", () => {
+  it("files an entry at the level it is labelled, and an unknown or missing label at TS", () => {
+    assert.equal(ledgerLevel("CUI"), 1);
+    assert.equal(ledgerLevel("SECRET"), 2);
+    assert.equal(ledgerLevel("TS"), 3);
+    assert.equal(ledgerLevel(undefined), 3);
+    assert.equal(ledgerLevel(""), 3);
+    assert.equal(ledgerLevel("UNCLASSIFIED"), 3);
+    assert.equal(ledgerLevel("cui"), 3);
+  });
+});
 
 describe("ODIN° exercise backend", () => {
   it("withholds secret tracks from an observer and keeps the ledger intact", async () => {
@@ -50,6 +62,46 @@ describe("ODIN° exercise backend", () => {
 
     const observer = await odin.picture("observer");
     assert.ok(observer.courses.some((item) => isRedacted(item)));
+  });
+
+  it("keeps a finished task finished, and a settled course cannot be reopened task by task", async () => {
+    const odin = await createOdin();
+    const drafted = await odin.draft("analyst");
+    if (!drafted.ok) throw new Error("draft failed");
+    const course = drafted.picture.courses.find((item) => !isRedacted(item) && item.title.includes("Harbor"));
+    if (!course || isRedacted(course)) throw new Error("course missing");
+    const approved = await odin.decide("commander", course.id, "approve");
+    if (!approved.ok) throw new Error("approve failed");
+    const tasks = approved.picture.tasks.filter((item) => !isRedacted(item) && item.courseId === course.id);
+    assert.ok(tasks.length >= 2);
+    const [first, ...rest] = tasks;
+    const started = await odin.advanceTask("analyst", first!.id, "in-progress");
+    assert.equal(started.ok, true);
+    const done = await odin.advanceTask("analyst", first!.id, "done");
+    assert.equal(done.ok, true);
+    const lengthAfterDone = (await odin.verify()).length;
+
+    const reopened = await odin.advanceTask("analyst", first!.id, "in-progress");
+    assert.equal(reopened.ok, false);
+    if (!reopened.ok) assert.match(reopened.error, /already done/);
+
+    const again = await odin.advanceTask("analyst", first!.id, "done");
+    assert.equal(again.ok, true);
+    assert.equal((await odin.verify()).length, lengthAfterDone, "repeating the same status writes nothing");
+
+    for (const task of rest) {
+      const step = await odin.advanceTask("analyst", task.id, "done");
+      assert.equal(step.ok, true);
+    }
+    const lastOne = rest[rest.length - 1]!;
+    const late = await odin.advanceTask("analyst", lastOne.id, "in-progress");
+    assert.equal(late.ok, false);
+    if (!late.ok) assert.match(late.error, /already done|not being tasked/);
+    const picture = await odin.picture("commander");
+    const settled = picture.courses.find((item) => item.id === course.id);
+    if (!settled || isRedacted(settled)) throw new Error("settled course missing");
+    assert.equal(settled.status, "complete");
+    assert.equal((await odin.verify()).ok, true);
   });
 
   it("updates the picture when an approved course is finished", async () => {
@@ -172,9 +224,7 @@ describe("ODIN° exercise backend", () => {
     const names = ARCHITECT_ACTIONS.map((item) => item.name);
     assert.equal(names.includes("decide"), false);
     const previous = process.env.ARCHITECT_PRODUCT_TOKEN;
-    const legacy = process.env.ARCHITCT_PRODUCT_TOKEN;
     process.env.ARCHITECT_PRODUCT_TOKEN = "product-token";
-    delete process.env.ARCHITCT_PRODUCT_TOKEN;
     try {
       const missing = await handleArchitectRequest(new Request("http://local/architect/v1/actions/decide", {
         method: "POST",
@@ -185,38 +235,33 @@ describe("ODIN° exercise backend", () => {
     } finally {
       if (previous === undefined) delete process.env.ARCHITECT_PRODUCT_TOKEN;
       else process.env.ARCHITECT_PRODUCT_TOKEN = previous;
-      if (legacy === undefined) delete process.env.ARCHITCT_PRODUCT_TOKEN;
-      else process.env.ARCHITCT_PRODUCT_TOKEN = legacy;
     }
   });
 
   it("refuses Architect when the product token is missing or wrong", async () => {
     const previous = process.env.ARCHITECT_PRODUCT_TOKEN;
-    const legacy = process.env.ARCHITCT_PRODUCT_TOKEN;
     delete process.env.ARCHITECT_PRODUCT_TOKEN;
-    delete process.env.ARCHITCT_PRODUCT_TOKEN;
     try {
       const open = await handleArchitectRequest(new Request("http://local/architect/v1/actions/file_note", {
         method: "POST",
         body: JSON.stringify({ payload: { role: "commander", note: "Tunnel mouth is clear." } }),
       }), "file_note");
-      assert.equal(open.status, 401);
-      process.env.ARCHITCT_PRODUCT_TOKEN = "product-token";
+      // Not configured at all is 503: the operator must set the token, the caller did nothing wrong.
+      assert.equal(open.status, 503);
+      process.env.ARCHITECT_PRODUCT_TOKEN = "product-token";
       const wrong = await handleArchitectRequest(new Request("http://local/architect/v1/actions/file_note", {
         method: "POST",
         headers: { authorization: "Bearer other" },
         body: "{}",
       }), "file_note");
       assert.equal(wrong.status, 401);
-      const legacyOk = await handleArchitectRequest(new Request("http://local/architect/v1/actions", {
+      const listed = await handleArchitectRequest(new Request("http://local/architect/v1/actions", {
         headers: { authorization: "Bearer product-token" },
       }), "");
-      assert.equal(legacyOk.status, 200);
+      assert.equal(listed.status, 200);
     } finally {
       if (previous === undefined) delete process.env.ARCHITECT_PRODUCT_TOKEN;
       else process.env.ARCHITECT_PRODUCT_TOKEN = previous;
-      if (legacy === undefined) delete process.env.ARCHITCT_PRODUCT_TOKEN;
-      else process.env.ARCHITCT_PRODUCT_TOKEN = legacy;
     }
   });
 
@@ -231,6 +276,59 @@ describe("ODIN° exercise backend", () => {
     const hidden = observer.observations.find((item) => item.id === visible.id);
     assert.ok(hidden && isRedacted(hidden));
     assert.equal((await odin.verify()).ok, true);
+  });
+
+  it("keeps a commander's decision note from an analyst's picture, approve or reject", async () => {
+    const odin = await createOdin();
+    const drafted = await odin.draft("analyst");
+    assert.equal(drafted.ok, true);
+    const courses = (await odin.picture("commander")).courses.filter((course) => !isRedacted(course) && course.status === "draft");
+    assert.ok(courses.length >= 2, "two courses are waiting for a decision");
+    const [approveId, rejectId] = [courses[0].id, courses[1].id];
+    const approveNote = "Commander-only reasoning for the approval, 3 Dec.";
+    const rejectNote = "Commander-only reason for the rejection, 3 Dec.";
+    assert.equal((await odin.decide("commander", approveId, "approve", approveNote)).ok, true);
+    assert.equal((await odin.decide("commander", rejectId, "reject", rejectNote)).ok, true);
+
+    const analystLedger = JSON.stringify((await odin.picture("analyst")).ledger);
+    assert.ok(!analystLedger.includes(approveNote), "analyst cannot read the approval note");
+    assert.ok(!analystLedger.includes(rejectNote), "analyst cannot read the rejection note");
+    const commanderLedger = JSON.stringify((await odin.picture("commander")).ledger);
+    assert.ok(commanderLedger.includes(approveNote));
+    assert.ok(commanderLedger.includes(rejectNote));
+    assert.equal((await odin.verify()).ok, true);
+  });
+
+  it("files a FABRIC message at the sender's clearance, so a commander's text stays from an analyst", async () => {
+    const odin = await createOdin();
+    const commanderText = "Commander-only FABRIC text, 3 Dec.";
+    const analystText = "Analyst FABRIC text, 3 Dec.";
+    await odin.sendTraffic("commander", "Harbor Civil", commanderText);
+    await odin.sendTraffic("analyst", "LANTERN-3", analystText);
+    const analyst = await odin.picture("analyst");
+    const analystTraffic = JSON.stringify(analyst.traffic);
+    assert.ok(!analystTraffic.includes(commanderText), "analyst cannot read the commander's message");
+    assert.ok(analystTraffic.includes(analystText), "analyst reads its own level's message");
+    const commander = JSON.stringify((await odin.picture("commander")).traffic);
+    assert.ok(commander.includes(commanderText));
+    assert.equal((await odin.verify()).ok, true);
+  });
+
+  it("does not let an analyst draft, or count, a situation above its clearance", async () => {
+    const odin = await createOdin();
+    const world = (odin as unknown as { world: { alerts: Array<{ id: string; classification: number; needsDecision: boolean; courseId?: string }> } }).world;
+    const alert = world.alerts.find((item) => item.id === "alt-mesh");
+    assert.ok(alert, "the mesh situation is on the picture");
+    alert.classification = 3;
+    const visibleOpen = world.alerts.filter((item) => item.needsDecision && !item.courseId && item.classification <= 2).length;
+    const analyst = await odin.draft("analyst");
+    assert.equal(analyst.ok, true);
+    assert.equal(analyst.drafted, visibleOpen, "the analyst's count covers only what it can see");
+    assert.equal(alert.courseId, undefined, "the hidden situation is not drafted by an analyst");
+    const commander = await odin.draft("commander");
+    assert.equal(commander.ok, true);
+    assert.equal(commander.drafted, 1, "the commander drafts the situation the analyst could not");
+    assert.ok(alert.courseId);
   });
 
   it("answers from the picture and does not invent a weapon", async () => {
@@ -289,5 +387,24 @@ describe("ODIN° exercise backend", () => {
     const observer = await on.picture("observer");
     const hidden = observer.ledger.map((entry) => entry.summary ?? "").join("\n");
     assert.doesNotMatch(hidden, /203\.0\.113\.10|example\.test|Geo routing/);
+  });
+
+  it("records the verified Cumulus ID subject on the private ledger, not in the picture", async () => {
+    let now = new Date("2026-11-05T00:00:00Z");
+    const odin = await createOdin({ now: () => now });
+    now = new Date("2026-11-05T00:00:20Z");
+    await odin.draft("analyst", "sub-analyst-0001");
+    const course = (await odin.picture("commander")).courses.find((item) => !isRedacted(item) && item.status === "draft");
+    assert.ok(course && !isRedacted(course));
+    await odin.decide("commander", course.id, "approve", undefined, "sub-commander-0001");
+    const entries = await odin.rawEntries();
+    const drafted = entries.find((entry) => entry.subject === course.id && entry.actor === "SCALVS.ai™");
+    assert.equal(drafted?.payload.by, "sub-analyst-0001");
+    const approved = entries.find((entry) => entry.subject === course.id && entry.type === "audit" && String(entry.payload.summary).startsWith("Approved"));
+    assert.equal(approved?.payload.by, "sub-commander-0001");
+    const view = JSON.stringify(await odin.picture("commander"));
+    assert.equal(view.includes("sub-commander-0001"), false);
+    assert.equal(view.includes("sub-analyst-0001"), false);
+    assert.equal((await odin.verify()).ok, true);
   });
 });

@@ -1,7 +1,7 @@
 import { GEO_OFF, type GeoRouter } from "../geo/router.ts";
 import { Ledger, type RecordType } from "./firmament/ledger.ts";
-import { MemoryStore } from "./firmament/store.ts";
-import { generateSigner, type Signer } from "./firmament/keys.ts";
+import { MemoryStore, type LedgerStore } from "./firmament/store.ts";
+import { generateSigner, signerFromSeed, type Signer } from "./firmament/keys.ts";
 import { composeScore, type RehearsalScore } from "./score.ts";
 import {
   CLASS_NAME,
@@ -118,6 +118,8 @@ interface Pending {
   subject: string;
   summary: string;
   classification: ClassLevel;
+  /** Verified Cumulus ID subject of the person who acted, when a person did. Kept on the private ledger only. */
+  by?: string;
   geo?: {
     country: string | null;
     categories: string[];
@@ -361,6 +363,17 @@ function courseFor(alert: Alert, id: string): Course | null {
   return null;
 }
 
+/**
+ * The clearance a ledger entry's summary is filed at. Fails closed: a missing or unknown
+ * label is TS, so an entry nobody labelled is shown to no role below the commander.
+ */
+export function ledgerLevel(classification: unknown): ClassLevel {
+  if (classification === "CUI") return 1;
+  if (classification === "SECRET") return 2;
+  if (classification === "TS") return 3;
+  return 3;
+}
+
 export interface OdinSigners {
   system: Signer;
   observer: Signer;
@@ -369,12 +382,16 @@ export interface OdinSigners {
 }
 
 export class OdinService {
-  private readonly world = seedWorld();
+  private world = seedWorld();
   private readonly pending: Pending[] = [];
+  /** The last change queued in this isolate. Each change waits for it. */
+  private turn: Promise<unknown> = Promise.resolve();
   private lastReal: number;
   private readonly ledger: Ledger;
   private readonly signers: OdinSigners;
   private readonly now: () => Date;
+  /** "configured" when the signers come from the ledger seed; "ephemeral" when they were generated for this isolate. */
+  signerMode: "configured" | "ephemeral" = "ephemeral";
   private readonly geo: GeoRouter;
 
   constructor(ledger: Ledger, signers: OdinSigners, now: () => Date, geo: GeoRouter = GEO_OFF) {
@@ -424,6 +441,36 @@ export class OdinService {
     await this.flush();
   }
 
+  /**
+   * Runs one change. If the ledger refuses a write part-way, the picture goes back to how it was
+   * before the change, and anything queued for the ledger is dropped. Without this, a failed
+   * flush left the picture changed with its audit entry missing. Entries the ledger accepted
+   * before the failure stay on it, and the chain still verifies. Each change queues one entry,
+   * so in practice a failed change leaves none.
+   */
+  /**
+   * Runs one change at a time. A Worker isolate takes overlapping requests, and a change
+   * awaits its ledger write, so without this queue a second change could start from a
+   * half-done first one, and a failed first change would undo the second one's work.
+   */
+  private async atomically<T>(change: () => Promise<T>): Promise<T> {
+    const run = this.turn.then(() => this.atomicallyNow(change));
+    this.turn = run.catch(() => undefined);
+    return run;
+  }
+
+  private async atomicallyNow<T>(change: () => Promise<T>): Promise<T> {
+    const snapshot = { world: structuredClone(this.world), lastReal: this.lastReal };
+    try {
+      return await change();
+    } catch (error) {
+      this.world = snapshot.world;
+      this.lastReal = snapshot.lastReal;
+      this.pending.length = 0;
+      throw error;
+    }
+  }
+
   private queue(entry: Pending) {
     this.pending.push(entry);
   }
@@ -440,6 +487,7 @@ export class OdinService {
           payload: {
             summary: entry.summary,
             classification: CLASS_NAME[entry.classification],
+            ...(entry.by ? { by: entry.by } : {}),
             ...(entry.geo ? { geo: entry.geo } : {}),
           },
         },
@@ -542,6 +590,10 @@ export class OdinService {
   }
 
   async catchUp() {
+    return this.atomically(() => this.catchUpNow());
+  }
+
+  private async catchUpNow() {
     const now = this.now().getTime();
     const simSeconds = Math.min(80, ((now - this.lastReal) / 1000) * SIM_RATE);
     if (simSeconds > 0.05) {
@@ -651,9 +703,7 @@ export class OdinService {
     const entries = await this.ledger.entries();
     const verify = await this.ledger.verify();
     const ledger: LedgerView[] = entries.map((entry) => {
-      const classification = String(entry.payload.classification ?? "CUI");
-      const level = classification === "TS" ? 3 : classification === "SECRET" ? 2 : 1;
-      const allowed = level <= ceiling;
+      const allowed = ledgerLevel(entry.payload.classification) <= ceiling;
       return {
         seq: entry.seq,
         at: entry.timestamp,
@@ -703,8 +753,12 @@ export class OdinService {
     };
   }
 
-  async ask(role: Role, question: string) {
-    await this.catchUp();
+  async ask(role: Role, question: string, by?: string) {
+    return this.atomically(() => this.askNow(role, question, by));
+  }
+
+  private async askNow(role: Role, question: string, by?: string) {
+    await this.catchUpNow();
     const q = question.toLowerCase();
     const ceiling = ROLE_CLEARANCE[role];
     const cites: string[] = [];
@@ -804,6 +858,7 @@ export class OdinService {
 
     const asked = await this.noteGeo(`Asked the picture: ${question.slice(0, 180)}`, question);
     this.queue({
+      by,
       type: "audit",
       signer: role,
       actor: ROLE_ACTOR[role],
@@ -817,8 +872,12 @@ export class OdinService {
     return { ok: true as const, answer: lines.join(" "), cites };
   }
 
-  async draft(role: Role) {
-    await this.catchUp();
+  async draft(role: Role, by?: string) {
+    return this.atomically(() => this.draftNow(role, by));
+  }
+
+  private async draftNow(role: Role, by?: string) {
+    await this.catchUpNow();
     if (ROLE_CLEARANCE[role] < 2) {
       return {
         ok: false as const,
@@ -828,18 +887,21 @@ export class OdinService {
     let count = 0;
     for (const alert of this.world.alerts) {
       if (!alert.needsDecision || alert.courseId) continue;
+      // A role drafts only what it can see. A hidden situation is not drafted, and not counted.
+      if (alert.classification > ROLE_CLEARANCE[role]) continue;
       const course = courseFor(alert, this.nextId("course"));
       if (!course) continue;
       alert.courseId = course.id;
       this.world.courses.push(course);
       count += 1;
       this.queue({
+        by,
         type: "audit",
         signer: role,
         actor: "SCALVS.ai™",
         subject: course.id,
         summary: `Drafted “${course.title}” for commander approval. Not tasked.`,
-        classification: 2,
+        classification: course.classification,
       });
     }
     await this.flush();
@@ -851,8 +913,12 @@ export class OdinService {
     };
   }
 
-  async decide(role: Role, courseId: string, decision: "approve" | "reject", note?: string) {
-    await this.catchUp();
+  async decide(role: Role, courseId: string, decision: "approve" | "reject", note?: string, by?: string) {
+    return this.atomically(() => this.decideNow(role, courseId, decision, note, by));
+  }
+
+  private async decideNow(role: Role, courseId: string, decision: "approve" | "reject", note?: string, by?: string) {
+    await this.catchUpNow();
     if (role !== "commander") {
       return {
         ok: false as const,
@@ -874,12 +940,13 @@ export class OdinService {
         alert.courseId = undefined;
       }
       this.queue({
+        by,
         type: "audit",
         signer: "commander",
         actor: ROLE_ACTOR.commander,
         subject: course.id,
         summary: `Rejected “${course.title}”. The situation is open again. ${reason}`,
-        classification: course.classification,
+        classification: remark ? ROLE_CLEARANCE.commander : course.classification,
       });
       await this.flush();
       return { ok: true as const, picture: await this.picture(role, false) };
@@ -897,19 +964,24 @@ export class OdinService {
       });
     }
     this.queue({
+      by,
       type: "audit",
       signer: "commander",
       actor: ROLE_ACTOR.commander,
       subject: course.id,
       summary: `Approved “${course.title}”. :\\ARCHITECT\\™ composed a rehearsal score. It is not running.${remark ? ` ${remark}` : ""}`,
-      classification: 2,
+      classification: remark ? ROLE_CLEARANCE.commander : course.classification,
     });
     await this.flush();
     return { ok: true as const, picture: await this.picture(role, false) };
   }
 
-  async advanceTask(role: Role, taskId: string, status: "in-progress" | "done") {
-    await this.catchUp();
+  async advanceTask(role: Role, taskId: string, status: "in-progress" | "done", by?: string) {
+    return this.atomically(() => this.advanceTaskNow(role, taskId, status, by));
+  }
+
+  private async advanceTaskNow(role: Role, taskId: string, status: "in-progress" | "done", by?: string) {
+    await this.catchUpNow();
     if (ROLE_CLEARANCE[role] < 2) {
       return { ok: false as const, error: "An observer can read the picture. An analyst or the commander updates a task." };
     }
@@ -918,8 +990,21 @@ export class OdinService {
     if (task.classification > ROLE_CLEARANCE[role]) {
       return { ok: false as const, error: "That task is above this role's exercise clearance." };
     }
+    const course = this.world.courses.find((item) => item.id === task.courseId);
+    if (!course || course.status !== "tasked") {
+      return { ok: false as const, error: "That course is not being tasked. Its tasks cannot change." };
+    }
+    // A finished task stays finished, so a settled course cannot be undone one task at a time.
+    if (task.status === "done" && status !== "done") {
+      return { ok: false as const, error: "That task is already done." };
+    }
+    // Setting a task to the status it already has changes nothing and is not logged again.
+    if (task.status === status) {
+      return { ok: true as const, picture: await this.picture(role, false) };
+    }
     task.status = status;
     this.queue({
+      by,
       type: "audit",
       signer: role,
       actor: ROLE_ACTOR[role],
@@ -928,8 +1013,7 @@ export class OdinService {
       classification: task.classification,
     });
     const siblings = this.world.tasks.filter((item) => item.courseId === task.courseId);
-    const course = this.world.courses.find((item) => item.id === task.courseId);
-    if (course && course.status === "tasked" && siblings.length && siblings.every((item) => item.status === "done")) {
+    if (siblings.length && siblings.every((item) => item.status === "done")) {
       this.settle(course);
     }
     await this.flush();
@@ -1041,8 +1125,12 @@ export class OdinService {
     });
   }
 
-  async sendTraffic(role: Role, to: string, body: string) {
-    await this.catchUp();
+  async sendTraffic(role: Role, to: string, body: string, by?: string) {
+    return this.atomically(() => this.sendTrafficNow(role, to, body, by));
+  }
+
+  private async sendTrafficNow(role: Role, to: string, body: string, by?: string) {
+    await this.catchUpNow();
     if (ROLE_CLEARANCE[role] < 2) {
       return { ok: false as const, error: "An observer cannot send on FABRIC™. An analyst or the commander can." };
     }
@@ -1054,7 +1142,8 @@ export class OdinService {
       body,
       at: this.now().toISOString(),
       held: this.meshDegraded(),
-      classification: 2,
+      // A message is filed at its sender's clearance: an analyst's at SECRET, a commander's at TS.
+      classification: ROLE_CLEARANCE[role],
     };
     this.world.traffic.unshift(message);
     const sent = await this.noteGeo(
@@ -1062,20 +1151,25 @@ export class OdinService {
       `${to}\n${body}`,
     );
     this.queue({
+      by,
       type: "audit",
       signer: role,
       actor: ROLE_ACTOR[role],
       subject: message.id,
       summary: sent.summary,
-      classification: 2,
+      classification: ROLE_CLEARANCE[role],
       geo: sent.geo,
     });
     await this.flush();
     return { ok: true as const, picture: await this.picture(role, false) };
   }
 
-  async observe(role: Role, note: string) {
-    await this.catchUp();
+  async observe(role: Role, note: string, by?: string) {
+    return this.atomically(() => this.observeNow(role, note, by));
+  }
+
+  private async observeNow(role: Role, note: string, by?: string) {
+    await this.catchUpNow();
     const item: Observation = {
       id: this.nextId("obs"),
       author: ROLE_ACTOR[role],
@@ -1086,6 +1180,7 @@ export class OdinService {
     this.world.observations.unshift(item);
     const filed = await this.noteGeo(`Field note from ${item.author}: ${note.slice(0, 180)}`, note);
     this.queue({
+      by,
       type: "provenance",
       signer: role,
       actor: "[HRVST]™",
@@ -1101,22 +1196,44 @@ export class OdinService {
   async verify() {
     return this.ledger.verify();
   }
+
+  /** Merkle root over the private ledger entry hashes. Published on health so custody can be compared. */
+  async root() {
+    return this.ledger.root();
+  }
+
+  /**
+   * Raw private ledger entries, including who acted (`payload.by`). Not routed over HTTP:
+   * the picture's ledger view carries only the summary and hash.
+   */
+  async rawEntries() {
+    return this.ledger.entries();
+  }
 }
 
-export async function createOdin(options?: { now?: () => Date; geo?: GeoRouter }) {
+export async function createOdin(options?: {
+  now?: () => Date;
+  geo?: GeoRouter;
+  signerSeed?: Uint8Array;
+  /** Test seam: the ledger store. Defaults to process-local memory. */
+  store?: LedgerStore;
+}) {
   const now = options?.now ?? (() => new Date());
   const geo = options?.geo ?? GEO_OFF;
+  const seed = options?.signerSeed;
+  const make = (role: keyof OdinSigners) => (seed ? signerFromSeed(seed, role) : generateSigner());
   const signers: OdinSigners = {
-    system: generateSigner(),
-    observer: generateSigner(),
-    analyst: generateSigner(),
-    commander: generateSigner(),
+    system: make("system"),
+    observer: make("observer"),
+    analyst: make("analyst"),
+    commander: make("commander"),
   };
-  const ledger = new Ledger(new MemoryStore(), {
+  const ledger = new Ledger(options?.store ?? new MemoryStore(), {
     authorizedSigners: Object.values(signers).map((signer) => signer.publicKey),
     clock: now,
   });
   const service = new OdinService(ledger, signers, now, geo);
+  service.signerMode = seed ? "configured" : "ephemeral";
   await service.bootstrap();
   return service;
 }
