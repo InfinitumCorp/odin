@@ -1,0 +1,20 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "strict": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "types": ["node"],
+    "lib": ["ES2022", "DOM", "DOM.Iterable"]
+  },
+  "include": ["src/lib/**/*.ts", "src/labyrinth/**/*.ts", "src/cli.ts", "src/worker.ts"],
+  // Known strict-mode findings, all pre-dating or outside this branch:
+  //   src/lib/odin/api.ts — @tanstack deps are not installed here (console-app
+  //   module); it compiles inside the console.
+  //   third_party/inf512-v1/src/node.ts argon2Sync — upstream types against
+  //   @types/node >= 24; odin pins ^22. Runtime is fine (node >= 22.18 has it).
+  "exclude": []
+}
