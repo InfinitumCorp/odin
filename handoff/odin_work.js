@@ -45,7 +45,9 @@ export const FILES = {
     "src/lib/odin/types.ts": "Roles, clearances, and the picture shape sent to the console.",
     "src/lib/odin/schemas.ts": "Zod checks for every write.",
     "src/lib/odin/http.ts": "HTTP adapter. Used by the TanStack route and the Worker.",
-    "src/lib/odin/api.ts": "TanStack server functions. The console calls these.",
+    "src/lib/odin/api.ts": "TanStack server functions. The console calls these. Each signs in with Cumulus ID first.",
+    "src/lib/odin/console-auth.ts": "Cumulus ID gate for the console server functions. Caps the role at the caller's grant.",
+    "src/lib/odin/ratelimit.ts": "Fixed-window rate limits per client address and per signed subject. 429 with retry-after.",
     "src/lib/odin/store.server.ts": "One process-local service. It is not durable.",
     "src/lib/odin/eon.ts": "Read-only E(O)N™ MIL feed pull. Timeout, cache, Access headers, CUI merge.",
     "src/lib/odin/eon.test.ts": "Fake E(O)N™ feed: connected, no token, down, timeout, Access refusal, bad JSON.",
@@ -64,7 +66,10 @@ export const FILES = {
 export const API = [
     { method: "GET", path: "/api/odin/health", body: null },
     { method: "GET", path: "/api/odin/picture", body: "query role" },
-    { method: "GET", path: "/api/odin/ledger", body: "query role" },
+    { method: "GET", path: "/api/odin/feeds", body: "query role" },
+    { method: "GET", path: "/api/odin/session", body: null },
+    { method: "GET", path: "/api/odin/metrics", body: null },
+    { method: "GET", path: "/api/odin/ledger", body: "query role, optional limit (1 to 500) and after (seq)" },
     { method: "POST", path: "/api/odin/ask", body: { role: "", question: "" } },
     { method: "POST", path: "/api/odin/courses", body: { role: "" } },
     {
@@ -79,6 +84,8 @@ export const API = [
     },
     { method: "POST", path: "/api/odin/traffic", body: { role: "", to: "", body: "" } },
     { method: "POST", path: "/api/odin/observations", body: { role: "", note: "" } },
+    { method: "GET", path: "/architect/v1/actions", body: null },
+    { method: "POST", path: "/architect/v1/actions/{name}", body: "{ runId, payload }" },
 ];
 /** Sixteen product names on the picture, in layer order. Do not rename the marks. */
 export const SYSTEMS = [

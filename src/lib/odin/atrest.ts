@@ -150,14 +150,17 @@ export class EncryptedLedgerStore implements LedgerStore {
     return head === undefined ? undefined : this.readOne(head);
   }
 
-  async append(entry: Entry): Promise<void> {
+  async append(entry: Entry, expectedLength: number): Promise<boolean> {
     const carrier = this.frame(
       entry.seq,
       sealGcm(this.master, ledgerInfo(entry.seq), encodeEntry(entry)),
     );
-    await (this.inner.append as (row: Entry | StoredCarrier) => Promise<void>).call(
+    // Same compare-and-append contract as the backing store: false means another
+    // writer appended first and the ledger re-reads the head.
+    return (this.inner.append as (row: Entry | StoredCarrier, expectedLength: number) => Promise<boolean>).call(
       this.inner,
       carrier,
+      expectedLength,
     );
   }
 
@@ -241,9 +244,10 @@ export class ReplaceableLedgerStore implements LedgerStore {
     return this.rows[this.rows.length - 1];
   }
 
-  async append(entry: Entry): Promise<void> {
-    await this.inner.append(entry);
+  async append(entry: Entry, expectedLength: number): Promise<boolean> {
+    if (!(await this.inner.append(entry, expectedLength))) return false;
     this.rows.push(entry);
+    return true;
   }
 
   async all(): Promise<Entry[]> {

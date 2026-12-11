@@ -207,7 +207,7 @@ describe("EncryptedLedgerStore", () => {
 
   it("fails with the wrong key (wrong-key test)", async () => {
     const store = createLedgerStore(new MemoryStore(), hex("22".repeat(64))) as EncryptedLedgerStore;
-    const ledger = new Ledger(store, {});
+    const ledger = new Ledger(store, { authorizedSigners: ["pk"] });
     await ledger.append(fakeEntry(0), { publicKey: "pk", sign: () => "sig" });
 
     // The raw sealed rows from inside the encrypted wrapper.
@@ -221,7 +221,7 @@ describe("EncryptedLedgerStore", () => {
         async last() {
           return rawRows.at(-1) as Entry | undefined;
         },
-        async append() {},
+        async append() { return false; },
         async all() {
           return rawRows as Entry[];
         },
@@ -243,7 +243,7 @@ describe("EncryptedLedgerStore", () => {
   it("fails when one ciphertext byte is flipped (tamper test)", async () => {
     const master = hex(masterHex());
     const store = createLedgerStore(new MemoryStore(), master) as EncryptedLedgerStore;
-    const ledger = new Ledger(store, {});
+    const ledger = new Ledger(store, { authorizedSigners: ["pk"] });
     await ledger.append(fakeEntry(0), { publicKey: "pk", sign: () => "sig" });
 
     const inner = (store as unknown as { inner: ReplaceableProbe }).inner;
@@ -258,7 +258,7 @@ describe("EncryptedLedgerStore", () => {
         async last() {
           return tampered as never;
         },
-        async append() {},
+        async append() { return false; },
         async all() {
           return [tampered] as never[];
         },
@@ -303,8 +303,10 @@ describe("EncryptedLedgerStore", () => {
     async last(): Promise<Entry | undefined> {
       return this.data[this.data.length - 1];
     }
-    async append(entry: Entry): Promise<void> {
+    async append(entry: Entry, expectedLength: number): Promise<boolean> {
+      if (this.data.length !== expectedLength) return false;
       this.data.push(entry);
+      return true;
     }
     async all(): Promise<Entry[]> {
       return this.data.slice();

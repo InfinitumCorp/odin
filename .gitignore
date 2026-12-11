@@ -9,3 +9,5 @@ dist
 .vercel
 __pycache__/
 *.pyc
+.dev.vars
+.dev.vars.*

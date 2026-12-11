@@ -19,11 +19,16 @@ This is a simulation. It is not for operational use. It does not model weapons r
 
 ## HTTP
 
+Every route except health needs `Authorization: Bearer <Cumulus ID token>`. See [Sign-in](#sign-in).
+
 | Method | Path | Body or query |
 |---|---|---|
-| GET | `/api/odin/health` | — |
+| GET | `/api/odin/health` | — (public: ledger state and root, E(O)N™ state) |
+| GET | `/api/odin/session` | — (Cumulus ID session and granted clearance) |
 | GET | `/api/odin/picture` | `?role=observer\|analyst\|commander` |
 | GET | `/api/odin/feeds` | `?role=` |
+| GET | `/api/odin/metrics` | — (commander only: request and refusal counters, no content) |
+| GET | `/api/odin/ledger` | `?role=`, optional `&limit=1..500` and `&after=<seq>` to page (entries, head, root, `next`) |
 | GET | `/architect/v1/actions` | Architect action list |
 | POST | `/architect/v1/actions/{name}` | `{ runId, payload }` |
 | POST | `/api/odin/ask` | `{ role, question }` |
@@ -33,9 +38,33 @@ This is a simulation. It is not for operational use. It does not model weapons r
 | POST | `/api/odin/traffic` | `{ role, to, body }` |
 | POST | `/api/odin/observations` | `{ role, note }` |
 
+Rate limits are fixed windows. Every request counts against its client address (300 a minute, any route). Each signed request then counts against the verified subject: 240 a minute for reads, 60 a minute for writes. A refusal is 429 with `retry-after`. Each budget has its own Worker rate-limit binding, declared in `wrangler.toml` (`[[ratelimits]]`): `ODIN_RATE_ADDRESS`, `ODIN_RATE_READ` and `ODIN_RATE_WRITE`. The binding decides the count across isolates. Without a binding, each isolate counts on its own.
+
+Every answer carries `x-odin-api-version` (currently `1`); health reports `api.version`. A refused request is one JSON log line with its route, status and reason. A known route with the wrong method is 405, with an `allow` header. An unknown route is 404 without a sign-in check. A Cumulus ID issuer that cannot be read is 503. Architect answers 503 until `ARCHITECT_PRODUCT_TOKEN` is set, and 401 for a wrong bearer.
+
 Roles are exercise clearances, not accounts. Observer is CUI. Analyst is SECRET. Commander is TS.
 
 Every picture, and every result that carries one, has an `eon` field with the E(O)N™ feed state. Health reports it too.
+
+Architect runs at analyst clearance at most. A commander request to Architect gets 403. Every Architect request carries a `runId` (1 to 128 letters, digits, `.`, `:`, `-`, `_`), echoed back. ODIN° and Architect answers are `no-store`, with no sniffing and no referrer.
+
+A commander's note on an approval or rejection, and a message from the commander on FABRIC™, is filed at TS. A message from an analyst is filed at SECRET. A role reads only what its clearance allows; the rest is redacted.
+
+## Sign-in
+
+ODIN°™ signs people in with Cumulus ID (`id.cumuluscloud.app`). No app-local passcode or password. The API verifies the ES256 ID token against the issuer's keys, checking issuer, audience, expiry and not-before. An access token is refused, even from the same issuer.
+
+- A verified subject's clearance comes from `ODIN_ANALYST_SUBS` and `ODIN_COMMANDER_SUBS` (comma-separated Cumulus ID subjects). Anyone else signed in is an observer.
+- A request's `role` is honoured only up to that clearance. It cannot raise it.
+- With no `CUMULUS_ID_CLIENT_ID`, every signed route answers 503. There is no open mode.
+- Each human action is recorded on the private ledger with the verified Cumulus ID subject (`payload.by`). That subject is never shown in the picture. Architect actions are recorded as `architect`.
+- Request bodies are capped at 16 KiB (413 above that).
+
+Worker variables (not secrets): `CUMULUS_ID_CLIENT_ID`, `CUMULUS_ID_ISSUER` (optional, https only), `ODIN_ANALYST_SUBS`, `ODIN_COMMANDER_SUBS`.
+
+Worker secret: `ODIN_LEDGER_SEED`, optional. Base64 of at least 32 random bytes. It derives the four ledger signers with HKDF, so their public keys are the same after a restart. Unset, the signers are generated for each isolate and health reports `"signer": "ephemeral"`. Set but unusable, the exercise answers 503 rather than start with a random key. Set it with `wrangler secret put ODIN_LEDGER_SEED`; never commit it.
+
+The console's server functions (`src/lib/odin/api.ts`) use the same Cumulus ID sign-in (`console-auth.ts`): a missing or bad token is refused, and the role is capped at the caller's grant. They read the same Worker variables from `process.env`.
 
 ## E(O)N™ MIL feed
 

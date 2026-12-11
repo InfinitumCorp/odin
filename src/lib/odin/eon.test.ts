@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { EonSource, mergeEon, parseEonFeed, withEon } from "./eon.ts";
+import { EON_MAX_BYTES, EonSource, mergeEon, parseEonFeed, withEon } from "./eon.ts";
 import { createOdin } from "./service.ts";
 import { projectFeeds } from "./feeds.ts";
 import { isRedacted } from "./types.ts";
@@ -57,6 +57,18 @@ describe("E(O)N™ MIL feed", () => {
     const picture = await withEon(source, await odin.picture("observer"));
     assert.ok(picture.tracks.some((track) => track.id === "trk-truck"));
     assert.equal(picture.eon?.state, "not-configured");
+  });
+
+  it("never sends the Access token over plain http, and says why", async () => {
+    const calls: Call[] = [];
+    const source = new EonSource({
+      env: { ...TOKEN, EON_FEED_URL: "http://eon.example.test/api/eon/feed/odin" },
+      fetch: fakeFetch(() => Response.json(FEED), calls),
+    });
+    const pull = await source.get();
+    assert.equal(calls.length, 0);
+    assert.equal(pull.status.state, "down");
+    assert.match(pull.status.line, /must be https/);
   });
 
   it("pulls with the Access headers and merges fixes as CUI with the frame labelled", async () => {
@@ -170,5 +182,38 @@ describe("E(O)N™ MIL feed", () => {
     const pull = await source.get();
     const clash = mergeEon(merged.picture, { ...pull, tracks: [{ ...pull.tracks[0], name: "Again" }] });
     assert.equal(clash.tracks.filter((track) => track.id === "eon-emitter-1").length, 1);
+  });
+});
+
+describe("E(O)N™ feed rows", () => {
+  it("labels every fix E(O)N™, whatever source a row claims", () => {
+    const parsed = parseEonFeed({
+      tick: 7,
+      tracks: [
+        { id: "eon-spoofed-source", name: "Fix", source: "ODIN°™", grid: "E 1 m · N 2 m", confidence: "0.5" },
+      ],
+    });
+    assert.ok(parsed);
+    assert.equal(parsed.tracks.length, 1);
+    assert.equal(parsed.tracks[0].source, "E(O)N™");
+    assert.equal(parsed.tracks[0].classification, "CUI");
+  });
+});
+
+describe("E(O)N™ feed size", () => {
+  it("refuses a feed larger than the limit, without buffering all of it", async () => {
+    const padding = "x".repeat(EON_MAX_BYTES + 1024);
+    const huge = new Response(`{"tick":1,"tracks":[],"pad":"${padding}"}`, { headers: { "content-type": "application/json" } });
+    const source = new EonSource({ env: TOKEN, fetch: async () => huge });
+    const pull = await source.get();
+    assert.equal(pull.status.state, "bad-feed");
+    assert.equal(pull.tracks.length, 0);
+    assert.match(pull.status.line, /larger than the exercise limit/);
+  });
+
+  it("still reads a normal feed", async () => {
+    const source = new EonSource({ env: TOKEN, fetch: async () => Response.json(FEED) });
+    const pull = await source.get();
+    assert.equal(pull.status.state, "connected");
   });
 });
