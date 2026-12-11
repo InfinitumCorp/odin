@@ -97,7 +97,7 @@ export function OdinConsole() {
           <button
             key={item.id}
             type="button"
-            className={`h-11 rounded-none px-4 ${role === item.id ? "bg-ink text-paper" : "text-muted"}`}
+            className={`seg h-11 px-4 ${role === item.id ? "on" : ""}`}
             onClick={() => {
               setRole(item.id);
               setAnswer("");
@@ -135,10 +135,10 @@ export function OdinConsole() {
             value={question}
             onChange={(event) => setQuestion(event.target.value)}
             placeholder="What needs a commander?"
-            className="body h-12 min-w-0 flex-1 rounded-none border border-line bg-paper px-4 text-ink"
+            className="field body h-12 min-w-0 flex-1 px-4"
             maxLength={400}
           />
-          <button type="submit" disabled={busy || !question.trim()} className="h-12 rounded-none bg-ink px-6 text-paper disabled:opacity-40">
+          <button type="submit" disabled={busy || !question.trim()} className="btn-primary h-12 px-6 disabled:opacity-40">
             Ask
           </button>
         </form>
@@ -147,7 +147,7 @@ export function OdinConsole() {
             <Rich text={answer} />
           </p>
         ) : null}
-        {error ? <p className="body mt-6 text-muted">{error}</p> : null}
+        {error ? <p className="body notice fail mt-6">{error}</p> : null}
       </section>
 
       <nav className="mt-12 flex flex-wrap gap-2 border-t border-line pt-8">
@@ -155,7 +155,7 @@ export function OdinConsole() {
           <button
             key={item}
             type="button"
-            className={`h-11 rounded-none px-4 ${view === item ? "bg-ink text-paper" : "text-muted"}`}
+            className={`seg h-11 px-4 ${view === item ? "on" : ""}`}
             onClick={() => setView(item)}
           >
             {item}
@@ -281,18 +281,18 @@ function PictureView({
           onChange={(event) => onFieldNote(event.target.value)}
           placeholder="What you saw"
           maxLength={500}
-          className="body h-12 rounded-none border border-line bg-paper px-4"
+          className="field body h-12 px-4"
         />
         <button
           type="submit"
           disabled={busy || !fieldNote.trim()}
-          className="h-12 self-start rounded-none border border-line px-6 disabled:opacity-40"
+          className="btn-secondary h-12 self-start px-6 disabled:opacity-40"
         >
           File
         </button>
       </form>
       {picture.observations.length ? (
-        <ul className="mt-8 flex flex-col gap-8">
+        <ul className="rows mt-8">
           {picture.observations.map((item) => (
             <li key={item.id}>
               {isRedacted(item) ? (
@@ -308,7 +308,7 @@ function PictureView({
         </ul>
       ) : null}
       <h2 className="h3 mt-12">Situations</h2>
-      <ul className="mt-6 flex flex-col gap-8">
+      <ul className="rows mt-6">
         {picture.alerts.map((alert) => (
           <li key={alert.id}>
             {isRedacted(alert) ? (
@@ -326,7 +326,7 @@ function PictureView({
       </ul>
 
       <h2 className="h3 mt-12">Movement</h2>
-      <p className="label mt-3">
+      <p className={`label mt-3 ${picture.eon?.connected ? "is-connected" : "is-down"}`}>
         <Rich
           text={
             picture.eon?.connected
@@ -335,7 +335,7 @@ function PictureView({
           }
         />
       </p>
-      <ul className="mt-6 flex flex-col gap-8">
+      <ul className="rows mt-6">
         {picture.tracks.map((track) => (
           <li key={track.id}>
             {isRedacted(track) ? (
@@ -360,7 +360,7 @@ function PictureView({
       </ul>
 
       <h2 className="h3 mt-12">Relationships</h2>
-      <ul className="mt-6 flex flex-col gap-8">
+      <ul className="rows mt-6">
         {picture.partners.map((partner) => (
           <li key={partner.id}>
             {isRedacted(partner) ? (
@@ -369,7 +369,8 @@ function PictureView({
               <>
                 <p className="body">
                   {partner.name}
-                  <span className="text-muted"> · {partner.status}</span>
+                  <span className="text-muted"> · </span>
+                  <span className={`status status-${partner.status.toLowerCase()}`}>{partner.status}</span>
                 </p>
                 <p className="body mt-2 text-muted">{partner.note}</p>
               </>
@@ -384,12 +385,13 @@ function PictureView({
         return (
           <section key={layer}>
             <h2 className="h3 mt-12">{layer}</h2>
-            <ul className="mt-6 flex flex-col gap-8">
+            <ul className="rows mt-6">
               {systems.map((system) => (
                 <li key={system.id}>
                   <p className="wordmark">
                     <Rich text={system.name} />
-                    <span className="font-normal text-muted"> · {system.state}</span>
+                    <span className="font-normal text-muted"> · </span>
+                    <span className={`status status-${system.state}`}>{system.state}</span>
                   </p>
                   <p className="body mt-2 text-muted">
                     <Rich text={system.line} />
@@ -433,7 +435,7 @@ function DecideView({
         type="button"
         disabled={busy || role === "observer"}
         onClick={onDraft}
-        className={`mt-6 h-12 rounded-none px-6 disabled:opacity-40 ${hasDraft ? "border border-line bg-paper text-ink" : "bg-ink text-paper"}`}
+        className={`mt-6 h-12 px-6 disabled:opacity-40 ${hasDraft ? "btn-secondary" : "btn-primary"}`}
       >
         Draft courses
       </button>
@@ -445,8 +447,8 @@ function DecideView({
               <Withheld classification={course.classification} />
             </li>
           ) : (
-            <li key={course.id} className="border-t border-line pt-8">
-              <p className="label">{course.status}</p>
+            <li key={course.id} className="border-t border-hairline pt-8">
+              <p><span className={`status status-${course.status}`}>{course.status}</span></p>
               <h2 className="h3 mt-3">{course.title}</h2>
               <p className="body mt-4">{course.summary}</p>
               {course.refusal ? <p className="body mt-4 text-muted">{course.refusal}</p> : null}
@@ -469,14 +471,14 @@ function DecideView({
                     onChange={(event) => onNote(event.target.value)}
                     placeholder="Note for the record"
                     maxLength={400}
-                    className="body h-12 rounded-none border border-line bg-paper px-4"
+                    className="field body h-12 px-4"
                   />
                   <div className="flex flex-wrap gap-3">
                     <button
                       type="button"
                       disabled={busy || role !== "commander"}
                       onClick={() => onDecide(course.id, "approve")}
-                      className="h-12 rounded-none bg-ink px-6 text-paper disabled:opacity-40"
+                      className="btn-primary h-12 px-6 disabled:opacity-40"
                     >
                       Approve
                     </button>
@@ -484,7 +486,7 @@ function DecideView({
                       type="button"
                       disabled={busy || role !== "commander"}
                       onClick={() => onDecide(course.id, "reject")}
-                      className="h-12 rounded-none border border-line bg-paper px-6 disabled:opacity-40"
+                      className="btn-secondary h-12 px-6 disabled:opacity-40"
                     >
                       Reject
                     </button>
@@ -501,7 +503,7 @@ function DecideView({
       {picture.tasks.length ? (
         <>
           <h2 className="h3 mt-12">Tasks</h2>
-          <ul className="mt-6 flex flex-col gap-8">
+          <ul className="rows mt-6">
             {picture.tasks.map((task) =>
               isRedacted(task) ? (
                 <li key={task.id}>
@@ -512,7 +514,7 @@ function DecideView({
                   <p className="body">
                     <Rich text={task.order} />
                   </p>
-                  <p className="label mt-2">{task.status}</p>
+                  <p className="mt-2"><span className={`status status-${task.status}`}>{task.status}</span></p>
                   {task.status !== "done" ? (
                     <div className="mt-3 flex flex-wrap gap-3">
                       {task.status === "queued" ? (
@@ -520,7 +522,7 @@ function DecideView({
                           type="button"
                           disabled={busy || role === "observer"}
                           onClick={() => onTask(task.id, "in-progress")}
-                          className="h-11 rounded-none border border-line px-4 disabled:opacity-40"
+                          className="btn-secondary h-11 px-4 disabled:opacity-40"
                         >
                           Start
                         </button>
@@ -529,7 +531,7 @@ function DecideView({
                         type="button"
                         disabled={busy || role === "observer"}
                         onClick={() => onTask(task.id, "done")}
-                        className="h-11 rounded-none border border-line px-4 disabled:opacity-40"
+                        className="btn-secondary h-11 px-4 disabled:opacity-40"
                       >
                         Done
                       </button>
@@ -565,9 +567,11 @@ function RecordView({
   return (
     <div className="mt-10">
       <p className="body">
-        {picture.ledgerOk
-          ? "The private ledger is intact. Every entry is signed, and a change would break the chain."
-          : "The private ledger failed verification."}
+        <span className={picture.ledgerOk ? "ledger-ok" : "notice fail"}>
+          {picture.ledgerOk
+            ? "The private ledger is intact. Every entry is signed, and a change would break the chain."
+            : "The private ledger failed verification."}
+        </span>
       </p>
       <p className="label mt-3">{picture.ledgerLength} entries</p>
 
@@ -585,27 +589,27 @@ function RecordView({
         <input
           value={to}
           onChange={(event) => onTo(event.target.value)}
-          className="body h-12 rounded-none border border-line px-4"
+          className="field body h-12 px-4"
           maxLength={80}
         />
         <input
           value={body}
           onChange={(event) => onBody(event.target.value)}
           placeholder="A message, not an order"
-          className="body h-12 rounded-none border border-line px-4"
+          className="field body h-12 px-4"
           maxLength={500}
         />
         <button
           type="submit"
           disabled={busy || !body.trim()}
-          className="h-12 self-start rounded-none border border-line px-6 disabled:opacity-40"
+          className="btn-secondary h-12 self-start px-6 disabled:opacity-40"
         >
           Send
         </button>
       </form>
 
       <h2 className="h3 mt-12">Recent messages</h2>
-      <ul className="mt-6 flex flex-col gap-8">
+      <ul className="rows mt-6">
         {picture.traffic.map((message) => (
           <li key={message.id}>
             {isRedacted(message) ? (
@@ -614,7 +618,12 @@ function RecordView({
               <>
                 <p className="label">
                   <Rich text={`${message.channel} · ${message.from} to ${message.to}`} />
-                  {message.held ? " · held" : ""}
+                  {message.held ? (
+                    <>
+                      {" "}
+                      · <span className="status status-held">held</span>
+                    </>
+                  ) : null}
                 </p>
                 <p className="body mt-2">{message.body}</p>
               </>
@@ -624,7 +633,7 @@ function RecordView({
       </ul>
 
       <h2 className="h3 mt-12">Chain of custody</h2>
-      <ol className="mt-6 flex flex-col gap-8">
+      <ol className="rows mt-6">
         {[...picture.ledger].reverse().map((entry) => (
           <li key={entry.seq}>
             <p className="label">
@@ -645,7 +654,7 @@ function FeedsView({ picture }: { picture: Picture }) {
   return (
     <div className="mt-10">
       <p className="body">{feeds.note}</p>
-      <ul className="mt-8 flex flex-col gap-6">
+      <ul className="rows mt-8">
         {feeds.sources.map((source) => (
           <li key={source.id}>
             <p className="body">{source.name}</p>
@@ -657,7 +666,7 @@ function FeedsView({ picture }: { picture: Picture }) {
       </ul>
 
       <h2 className="h3 mt-12">Objects</h2>
-      <ul className="mt-6 flex flex-col gap-8">
+      <ul className="rows mt-6">
         {feeds.objects.map((object) => (
           <li key={isRedacted(object) ? object.id : object.primaryKey}>
             {isRedacted(object) ? (
@@ -678,7 +687,7 @@ function FeedsView({ picture }: { picture: Picture }) {
       </ul>
 
       <h2 className="h3 mt-12">Entities</h2>
-      <ul className="mt-6 flex flex-col gap-8">
+      <ul className="rows mt-6">
         {feeds.entities.map((entity) => (
           <li key={isRedacted(entity) ? entity.id : entity.entityId}>
             {isRedacted(entity) ? (
@@ -699,7 +708,7 @@ function FeedsView({ picture }: { picture: Picture }) {
       </ul>
 
       <h2 className="h3 mt-12">Launches</h2>
-      <ul className="mt-6 flex flex-col gap-8">
+      <ul className="rows mt-6">
         {feeds.launches.map((launch) => (
           <li key={launch.id}>
             <p className="body">
@@ -717,5 +726,5 @@ function FeedsView({ picture }: { picture: Picture }) {
 }
 
 function Withheld({ classification }: { classification: string }) {
-  return <p className="body text-muted">Withheld. Above this role. {classification}.</p>;
+  return <p className="body notice text-muted">Withheld. Above this role. {classification}.</p>;
 }

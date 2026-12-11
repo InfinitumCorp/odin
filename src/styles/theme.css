@@ -1,17 +1,154 @@
 /*
  * ODIN°™ console stylesheet. Import this once at the app root.
- * brand.css is a copy of infinitum-nexus/packages/brand/brand.css — do not edit it here.
- * The @theme block maps the brand tokens to the Tailwind utilities the console uses
+ * brand.css holds the monochrome Infinitum tokens. Accent is ink.
+ * The @theme block maps those tokens to the Tailwind utilities the console uses
  * (text-ink, text-muted, bg-paper, border-line, bg-ink, text-paper).
  */
 @import "tailwindcss";
 @import "./brand.css";
 
-@theme {
-  --color-ink: #111820;
-  --color-muted: #52606b;
-  --color-line: #d6dce1;
-  --color-accent: #2454dd;
-  --color-paper: #ffffff;
-  --font-sans: "Helvetica Neue", Helvetica, Arial, sans-serif;
+@theme inline {
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-hairline: var(--hairline);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-paper: var(--paper);
+  --color-subtle: var(--subtle);
+  --color-canvas: var(--canvas);
+  --font-sans: var(--font);
+  --font-mono: var(--mono);
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 24px;
+  --radius-full: 999px;
 }
+
+/* Primary: solid ink, paper text. Secondary: paper with a 1px ink outline. */
+.btn-primary,
+.btn-secondary {
+  border-radius: var(--r-md);
+  border: 1px solid var(--ink);
+}
+.btn-primary {
+  background: var(--ink);
+  color: var(--paper);
+}
+.btn-primary:hover:not(:disabled) {
+  background: var(--ink-2);
+  border-color: var(--ink-2);
+}
+.btn-secondary {
+  background: var(--paper);
+  color: var(--ink);
+}
+.btn-secondary:hover:not(:disabled) {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+/* Role and view toggles — pills. Active is ink. */
+.seg {
+  border-radius: var(--r-pill);
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--muted);
+}
+.seg.on {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--paper);
+}
+
+.field {
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--paper);
+  color: var(--ink);
+}
+.field::placeholder { color: var(--muted); }
+.field:focus-visible { border-color: var(--ink); }
+
+/* Hairline rules between existing rows. */
+.rows { display: flex; flex-direction: column; }
+.rows > li {
+  border-top: 1px solid var(--hairline);
+  padding-top: 32px;
+}
+.rows > li:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+
+/* Status is grey, told apart by weight, border, and fill. Never by hue. */
+.status {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 10px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--line);
+  background: var(--subtle);
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 16px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  vertical-align: 1px;
+}
+.status-nominal,
+.status-current,
+.status-done,
+.status-complete,
+.status-approved,
+.status-connected,
+.status-ok {
+  color: var(--ok);
+  background: var(--ok-soft);
+  border-color: var(--line);
+  font-weight: 500;
+}
+.status-degraded,
+.status-overdue,
+.status-draft,
+.status-queued,
+.status-in-progress,
+.status-tasked,
+.status-held,
+.status-warn {
+  color: var(--ink-2);
+  background: var(--warn-soft);
+  border-color: var(--line);
+  font-weight: 600;
+}
+.status-rejected,
+.status-down,
+.status-fail,
+.status-error {
+  color: var(--fail);
+  background: var(--fail-soft);
+  border-color: var(--ink);
+  font-weight: 700;
+}
+
+.label.is-connected { color: var(--ink); font-weight: 500; }
+.label.is-down { color: var(--muted); font-weight: 400; }
+
+.notice {
+  display: block;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--subtle);
+  padding: 12px 16px;
+}
+.notice.fail {
+  font-weight: 700;
+  background: var(--fail-soft);
+  border-color: var(--ink);
+  color: var(--ink);
+}
+.ledger-ok { font-weight: 500; }

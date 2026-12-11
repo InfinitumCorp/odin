@@ -294,7 +294,7 @@ export function loadGeoCatalog(geoip: Uint8Array, geosite: Uint8Array): GeoCatal
       } else if (field.field === 3 && field.wire === 0) {
         inverseMatch = field.value === 1;
       } else if (field.field === 2 && field.wire === 2 && field.start !== undefined && field.end !== undefined) {
-        let bytes: Uint8Array = new Uint8Array(0);
+        let bytes: Uint8Array = new Uint8Array();
         let prefix = 0;
         for (const inner of fields(geoip, field.start, field.end)) {
           if (inner.field === 1 && inner.wire === 2 && inner.start !== undefined && inner.end !== undefined) {

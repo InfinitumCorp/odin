@@ -1,4 +1,5 @@
 import { GEO_OFF, type GeoRouter } from "../geo/router.ts";
+import { createLedgerStore, readMasterKey } from "./atrest.ts";
 import { Ledger, type RecordType } from "./firmament/ledger.ts";
 import { MemoryStore, type LedgerStore } from "./firmament/store.ts";
 import { generateSigner, signerFromSeed, type Signer } from "./firmament/keys.ts";
@@ -1214,6 +1215,10 @@ export class OdinService {
 export async function createOdin(options?: {
   now?: () => Date;
   geo?: GeoRouter;
+  /** Pre-derived master key. When omitted, INF512_MASTER_KEY (env) is consulted. */
+  masterKey?: Uint8Array | null;
+  /** Test hook: skip env lookup entirely when explicitly false. */
+  useEnvMasterKey?: boolean;
   signerSeed?: Uint8Array;
   /** Test seam: the ledger store. Defaults to process-local memory. */
   store?: LedgerStore;
@@ -1228,7 +1233,13 @@ export async function createOdin(options?: {
     analyst: make("analyst"),
     commander: make("commander"),
   };
-  const ledger = new Ledger(options?.store ?? new MemoryStore(), {
+  const master =
+    options?.masterKey !== undefined
+      ? options.masterKey
+      : options?.useEnvMasterKey === false
+        ? null
+        : readMasterKey();
+  const ledger = new Ledger(createLedgerStore(options?.store ?? new MemoryStore(), master), {
     authorizedSigners: Object.values(signers).map((signer) => signer.publicKey),
     clock: now,
   });
