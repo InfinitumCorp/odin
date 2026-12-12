@@ -3,11 +3,14 @@
  * connection sends the same `Idempotency-Key` and gets the first answer back, so a field note,
  * decision or message is filed once, not twice.
  *
- * - The key is per caller and per route. The scope is a SHA-256 of the bearer token, the route and
- *   the key, so the token itself is never stored.
+ * - The key is per caller and per route. The scope is a SHA-256 of the verified Cumulus ID subject,
+ *   the route and the key, so no token or credential is ever stored, and a retry that carries a
+ *   renewed session token still lands on the first answer instead of writing a second record.
  * - The same key with a different body is refused (422). It is not replayed.
  * - A second request with the same key while the first is still running is refused (409).
  * - Only answers below 500 are kept. A server error is not stored, so a retry runs again.
+ *   A sign-in or rate-limit refusal never occupies a key at all: the route answers those before
+ *   the key is read, so a retry that waits out `retry-after` or signs in properly runs the write.
  * - Kept for 15 minutes, at most 500 keys per isolate. Memory only: a restart forgets them.
  */
 import { PayloadTooLargeError, readBoundedJson } from "./body.ts";
@@ -100,7 +103,10 @@ export class IdempotencyStore {
     this.running.add(scope);
     try {
       const response = await work();
-      if (response.status < 500) {
+      // Kept: anything below 500 except a rate-limit refusal. A 429 means the route never
+      // ran, so a retry that waits out `retry-after` must reach the limiter again, not get
+      // the stale refusal replayed for the rest of the TTL.
+      if (response.status < 500 && response.status !== 429) {
         const body = await response.clone().text();
         const headers: [string, string][] = [];
         response.headers.forEach((value, key) => headers.push([key, value]));
@@ -119,10 +125,16 @@ export const idempotency = new IdempotencyStore();
 /**
  * Wraps one write. With no key the request runs as it always did. A body too large to read is not
  * wrapped either, so the route's own 413 answers it.
+ *
+ * `caller` is the verified subject (for example the Cumulus ID `sub`), not a bearer token: bearer
+ * tokens are short-lived, so scoping on one would give a renewed session a fresh scope and let the
+ * same retry file its record twice. The subject is stable across that caller's sessions. Call this
+ * only after sign-in has answered, so a refusal never occupies or replays a key.
  */
 export async function withIdempotency(
   request: Request,
   path: string,
+  caller: string,
   work: () => Promise<Response>,
   store: IdempotencyStore = idempotency,
 ): Promise<Response> {
@@ -136,7 +148,6 @@ export async function withIdempotency(
     if (error instanceof PayloadTooLargeError) return work();
     throw error;
   }
-  const token = request.headers.get("authorization") ?? "";
-  const scope = await sha256Hex(`${token}\n${path}\n${read.key}`);
+  const scope = await sha256Hex(`${caller}\n${path}\n${read.key}`);
   return store.run(scope, JSON.stringify(parsed), work);
 }

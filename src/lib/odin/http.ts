@@ -129,13 +129,9 @@ export async function handleOdinRequest(
   options: OdinHttpOptions = {},
 ): Promise<Response> {
   const path = splat.replace(/^\/+|\/+$/g, "");
-  // A write that names an Idempotency-Key is answered once per key; a retry gets the first answer back.
-  const response =
-    request.method === "POST" && POST_PATHS.has(path) && request.headers.has(IDEMPOTENCY_HEADER)
-      ? await withIdempotency(request, path, () => handleOdinRoute(request, splat, options))
-      : await handleOdinRoute(request, splat, options);
   // Counts the answer by route and class, and logs a refusal. Nothing about the caller is recorded.
-  recordResponse(splat.replace(/^\/+|\/+$/g, ""), response.status);
+  const response = await handleOdinRoute(request, splat, options);
+  recordResponse(path, response.status);
   return response;
 }
 
@@ -179,11 +175,23 @@ async function handleOdinRoute(
       return json({ ok: false, error: signed.error }, signed.status, headers);
     }
     const session = signed.session;
-    // Per subject, so one person's bursts do not use up another person's budget on a shared address.
+    // A write that names an Idempotency-Key is answered once per key; a retry gets the first answer
+    // back. Sign-in has already answered here, so a refusal never occupies or replays a key, and the
+    // scope carries the verified subject rather than a bearer token that rotates between retries.
+    // Per subject afterwards, so one person's bursts do not use up another person's budget on a shared address.
     const gate = await consumeRate(request.method === "GET" ? RULES.read : RULES.write, session.sub, env, options.rates);
     if (!gate.ok) return tooMany(gate.retryAfter);
     const odin = await getOdin(env);
     const eon = options.eon ?? getEon(env);
+
+    if (request.method === "POST" && POST_PATHS.has(path) && request.headers.has(IDEMPOTENCY_HEADER)) {
+      return withIdempotency(request, path, session.sub, () => handleOdinWrite(request, path, { session, odin, eon }));
+    }
+    return handleOdinWrite(request, path, { session, odin, eon });
+  } catch (error) {
+    return fail(error);
+  }
+}
 
     if (request.method === "GET" && path === "session") {
       return json({ ok: true, username: session.username ?? null, grant: session.grant });
@@ -222,6 +230,21 @@ async function handleOdinRoute(
       });
     }
     if (request.method !== "POST") return methodOrNotFound(path, "POST");
+    return handleOdinWrite(request, path, { session, odin, eon });
+  } catch (error) {
+    return fail(error);
+  }
+}
+
+/** One signed call past sign-in and the subject rate limit. `request.body` is still unread here. */
+async function handleOdinWrite(
+  request: Request,
+  path: string,
+  ctx: { session: CumulusIdClaims; odin: Awaited<ReturnType<typeof getOdin>>; eon: EonSource },
+): Promise<Response> {
+  try {
+    const { session, odin, eon } = ctx;
+    const url = new URL(request.url);
 
     const body: unknown = await readBoundedJson(request);
     if (path === "ask") {

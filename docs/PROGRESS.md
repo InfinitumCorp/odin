@@ -398,7 +398,7 @@ Verified in this worktree and on a fresh clone of `feat/odin-mil-backend-12h`:
 
 Known, not fixed in this pass (each one is in the queue for William):
 - [ ] The ledger and exercise world are in memory. The Durable Object store is built and tested but not bound. Needs his decision (binding, migration, whether the world persists).
-- [ ] `src/lib/odin/api.ts` (console server functions) imports `@tanstack/*`, which is not a dependency. It is outside the typecheck. Its Cumulus ID gate is covered by `console-auth.ts` tests only.
+- [x] `src/lib/odin/api.ts` (console server functions) imported `@tanstack/*` without importing zod (a runtime crash on every console call) and sat outside the typecheck. Fixed 12 Dec 2026 (`qwen4h/odin-20261212`): the deps are pinned dependencies again, the zod import is restored, the ask server function reuses `askSchema`, and `src/components` is strict-checked by the new `typecheck:console` script (`tsconfig.console.json`, exact-pinned `@types/react`/`@types/react-dom` dev deps) inside `npm run check`. Its Cumulus ID gate is still covered by `console-auth.ts` tests only.
 - [x] The legacy `/architct/v1` path and the `ARCHITCT_PRODUCT_TOKEN` name are removed (item 58). A code search of InfinitumCorp found no caller.
 - [x] Rate limits are declared in `wrangler.toml` as three `[[ratelimits]]` bindings (namespace ids 7401 to 7403, chosen here; they must be unique in the Cloudflare account). `wrangler deploy --dry-run` lists all three. Not yet exercised against a live account.
 - [ ] Every picture re-verifies the whole ledger (signature checks are memoized; the chain is re-walked). Measured: 84 ms per picture at 4000 entries (see the open item above).

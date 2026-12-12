@@ -10,7 +10,8 @@
     "fetch-geo": "node --experimental-strip-types scripts/fetch-geo.ts",
     "geo": "node --experimental-strip-types src/cli.ts",
     "typecheck:labyrinth": "tsc --noEmit --strict --skipLibCheck --target ES2022 --module NodeNext --moduleResolution NodeNext --allowImportingTsExtensions src/labyrinth/*.ts",
-    "typecheck": "tsc -p tsconfig.json",
+    "typecheck:console": "tsc -p tsconfig.console.json",
+    "typecheck": "tsc -p tsconfig.json && npm run typecheck:console",
     "build": "npm run typecheck",
     "package": "wrangler deploy --dry-run --outdir dist/worker",
     "smoke": "node scripts/smoke-worker.mjs",
@@ -19,10 +20,14 @@
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
     "typescript": "^5.9.0",
     "wrangler": "4.170.0"
   },
   "dependencies": {
+    "@tanstack/react-start": "^1.170.1",
+    "@tanstack/react-start-server": "^1.167.53",
     "zod": "^4.6.7"
   },
   "overrides": {
