@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { getRequest } from "@tanstack/react-start/server";
-import { askSchema, decideSchema, draftSchema, observationSchema, roleSchema, taskSchema, trafficSchema } from "./schemas.ts";
+import { askSchema, decideSchema, draftSchema, observationSchema, pictureSchema, roleSchema, taskSchema, trafficSchema } from "./schemas.ts";
 import { consoleRole, consoleSignIn } from "./console-auth.ts";
 import type { CumulusIdClaims, CumulusIdEnv } from "./cumulus-id.ts";
 
@@ -16,7 +16,7 @@ async function callerSession(): Promise<CumulusIdClaims> {
 }
 
 export const getPicture = createServerFn({ method: "POST" })
-  .validator((input: unknown) => roleSchema.parse(input))
+  .validator((input: unknown) => pictureSchema.parse(input))
   .handler(async ({ data }) => {
     const session = await callerSession();
     const role = consoleRole(session, data.role);
@@ -26,7 +26,7 @@ export const getPicture = createServerFn({ method: "POST" })
   });
 
 export const askScene = createServerFn({ method: "POST" })
-  .validator((input: unknown) => askSchema.parse(input))
+  .validator((input: unknown) => z.object({ role: roleSchema, question: z.string() }).parse(input))
   .handler(async ({ data }) => {
     const session = await callerSession();
     const role = consoleRole(session, data.role);
@@ -36,7 +36,7 @@ export const askScene = createServerFn({ method: "POST" })
   });
 
 export const draftCourses = createServerFn({ method: "POST" })
-  .validator((input: unknown) => draftSchema.parse(input))
+  .validator((input: unknown) => z.object({ role: roleSchema }).parse(input))
   .handler(async ({ data }) => {
     const session = await callerSession();
     const role = consoleRole(session, data.role);

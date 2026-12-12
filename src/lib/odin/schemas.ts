@@ -3,6 +3,10 @@ import { ROLES } from "./types.ts";
 
 export const roleSchema = z.enum(ROLES);
 
+export const pictureSchema = z.object({
+  role: roleSchema,
+});
+
 export const askSchema = z.object({
   role: roleSchema,
   question: z.string().trim().min(1).max(400),
