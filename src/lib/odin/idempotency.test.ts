@@ -67,6 +67,25 @@ describe("ODIN° idempotency keys", () => {
     assert.equal(store.size, 1);
   });
 
+  it("does not keep a rate-limit refusal, so a retry after retry-after reaches the limiter again", async () => {
+    runs = 0;
+    let refused = true;
+    const store = new IdempotencyStore(() => 1_000);
+    const limited = async () =>
+      Response.json({ ok: false, error: "Too many requests. Try again later." }, {
+        status: 429,
+        headers: { "retry-after": "1", "cache-control": "no-store" },
+      });
+    const first = await withIdempotency(post({ role: "observer", note: "a" }, { "idempotency-key": KEY }), "observations", limited, store);
+    assert.equal(first.status, 429);
+    assert.equal(store.size, 0);
+    // The client waits out `retry-after` and retries with the same key and body.
+    refused = false;
+    const second = await withIdempotency(post({ role: "observer", note: "a" }, { "idempotency-key": KEY }), "observations", work, store);
+    assert.equal(second.status, 200);
+    assert.equal(runs, 1);
+  });
+
   it("answers a second request with the same key 409 while the first is still running", async () => {
     const store = new IdempotencyStore(() => 1_000);
     let release!: () => void;

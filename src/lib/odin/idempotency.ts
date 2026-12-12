@@ -100,7 +100,10 @@ export class IdempotencyStore {
     this.running.add(scope);
     try {
       const response = await work();
-      if (response.status < 500) {
+      // Kept: anything below 500 except a rate-limit refusal. A 429 means the route never
+      // ran, so a retry that waits out `retry-after` must reach the limiter again, not get
+      // the stale refusal replayed for the rest of the TTL.
+      if (response.status < 500 && response.status !== 429) {
         const body = await response.clone().text();
         const headers: [string, string][] = [];
         response.headers.forEach((value, key) => headers.push([key, value]));
