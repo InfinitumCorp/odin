@@ -2,6 +2,8 @@ node_modules
 data/
 .output
 dist
+dist-tsbuildinfo
+*.tsbuildinfo
 .wrangler
 .env
 .env.*
