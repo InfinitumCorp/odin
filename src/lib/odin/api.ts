@@ -27,7 +27,7 @@ export const getPicture = createServerFn({ method: "POST" })
   });
 
 export const askScene = createServerFn({ method: "POST" })
-  .validator((input: unknown) => z.object({ role: roleSchema, question: z.string() }).parse(input))
+  .validator((input: unknown) => askSchema.parse(input))
   .handler(async ({ data }) => {
     const session = await callerSession();
     const role = consoleRole(session, data.role);
