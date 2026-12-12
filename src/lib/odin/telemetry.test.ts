@@ -36,6 +36,8 @@ describe("ODIN° telemetry", () => {
     assert.equal(refusalReason(405), "method");
     assert.equal(refusalReason(413), "request");
     assert.equal(refusalReason(503), "server");
+    // A reused Idempotency-Key with a different body (422) is the caller's fault, not the service's.
+    assert.equal(refusalReason(422), "request");
   });
 
   it("writes one JSON log line per refusal and none for a success, with no detail beyond route, status and reason", () => {

@@ -75,7 +75,8 @@ export function refusalReason(status: number): RefusalReason | null {
   if (status === 403) return "clearance";
   if (status === 405) return "method";
   if (status === 404) return "not-found";
-  if (status === 413 || status === 400) return "request";
+  // 422 is a reused Idempotency-Key with a different body: the caller's fault, not the service's.
+  if (status === 413 || status === 400 || status === 422) return "request";
   return "server";
 }
 
